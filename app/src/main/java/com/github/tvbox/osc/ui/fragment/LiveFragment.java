@@ -170,6 +170,9 @@ public class LiveFragment extends BaseLazyFragment {
 
     @Override
     public void setUserVisibleHint(boolean isVisibleToUser) {
+        if (isVisibleToUser && Hawk.get(HawkConfig.HIDE_LIVE, false)) {
+            return;
+        }
         if (isVisibleToUser) {
             ensureRealView();
         }

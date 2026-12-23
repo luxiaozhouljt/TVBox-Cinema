@@ -41,7 +41,8 @@ data class MyCinemaUiState(
     val historyCount: Int = 0,
     val collectCount: Int = 0,
     val cacheSizeText: String = "0 B",
-    val playerSummary: String = "Exo · 正常适配"
+    val playerSummary: String = "Exo · 正常适配",
+    val showLive: Boolean = true
 )
 
 interface MyCinemaCallbacks {
@@ -155,12 +156,14 @@ class MyCinemaController(
                                     trailingHighlight = true,
                                     onClick = callbacks::onSubscription
                                 )
-                                CinemaMenuRow(
-                                    icon = CinemaIcons.LiveTv,
-                                    title = "频道直播",
-                                    subtitle = "电视频道与自定义直播源播放",
-                                    onClick = callbacks::onLive
-                                )
+                                if (ui.showLive) {
+                                    CinemaMenuRow(
+                                        icon = CinemaIcons.LiveTv,
+                                        title = "频道直播",
+                                        subtitle = "电视频道与自定义直播源播放",
+                                        onClick = callbacks::onLive
+                                    )
+                                }
                                 CinemaMenuRow(
                                     icon = Icons.Rounded.Settings,
                                     title = "播放与系统设置",

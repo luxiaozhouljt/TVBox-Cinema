@@ -41,6 +41,10 @@ public class HawkConfig {
     public static final String REMOTE_TVBOX = "remote_tvbox_host";
     public static final String IJK_CACHE_PLAY = "ijk_cache_play";
     /**
+     * 隐藏直播界面（底部 Tab 与我的页入口）
+     */
+    public static final String HIDE_LIVE = "hide_live";
+    /**
      * 无痕浏览
      */
     public static final String PRIVATE_BROWSING = "private_browsing";

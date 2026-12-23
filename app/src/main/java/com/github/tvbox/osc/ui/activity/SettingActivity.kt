@@ -66,6 +66,10 @@ class SettingActivity : BaseVbActivity<ActivitySettingBinding>() {
                     },
                     onPickHomeRec = { pickHomeRec() },
                     onPickHistoryNum = { pickHistoryNum() },
+                    onToggleHideLive = { enabled ->
+                        Hawk.put(HawkConfig.HIDE_LIVE, enabled)
+                        syncState()
+                    },
                     onTogglePrivateBrowsing = { enabled ->
                         Hawk.put(HawkConfig.PRIVATE_BROWSING, enabled)
                         syncState()
@@ -111,6 +115,7 @@ class SettingActivity : BaseVbActivity<ActivitySettingBinding>() {
             ijkCachePlay = Hawk.get(HawkConfig.IJK_CACHE_PLAY, false),
             homeRecName = getHomeRecName(normalizeHomeRec(Hawk.get(HawkConfig.HOME_REC, 1))),
             historyNumName = HistoryHelper.getHistoryNumName(Hawk.get(HawkConfig.HISTORY_NUM, 2)),
+            hideLive = Hawk.get(HawkConfig.HIDE_LIVE, false),
             privateBrowsing = Hawk.get(HawkConfig.PRIVATE_BROWSING, false),
             liveApiStatus = if (Hawk.get(HawkConfig.LIVE_URL, "").trim().isNotEmpty()) "已自定义" else "跟随订阅",
             dnsName = OkGoHelper.dnsHttpsList[dnsIdx],

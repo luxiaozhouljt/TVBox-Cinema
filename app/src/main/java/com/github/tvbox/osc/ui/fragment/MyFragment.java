@@ -145,7 +145,8 @@ public class MyFragment extends BaseVbFragment<FragmentMyBinding> {
                     historyCount,
                     collectCount,
                     DownloadStorage.formatSize(cacheBytes),
-                    playerName + " · " + scaleName
+                    playerName + " · " + scaleName,
+                    !Hawk.get(HawkConfig.HIDE_LIVE, false)
             );
             if (mActivity != null) {
                 mActivity.runOnUiThread(() -> {

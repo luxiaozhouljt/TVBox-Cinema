@@ -62,6 +62,7 @@ data class SettingCinemaUiState(
     val ijkCachePlay: Boolean = false,
     val homeRecName: String = "站点推荐",
     val historyNumName: String = "70条",
+    val hideLive: Boolean = false,
     val privateBrowsing: Boolean = false,
     val liveApiStatus: String = "跟随订阅",
     val dnsName: String = "System",
@@ -84,6 +85,7 @@ fun SettingCinemaScreen(
     onToggleIjkCachePlay: (Boolean) -> Unit,
     onPickHomeRec: () -> Unit,
     onPickHistoryNum: () -> Unit,
+    onToggleHideLive: (Boolean) -> Unit,
     onTogglePrivateBrowsing: (Boolean) -> Unit,
     onEditLiveApi: () -> Unit,
     onPickDns: () -> Unit,
@@ -184,6 +186,13 @@ fun SettingCinemaScreen(
                         onClick = onPickHistoryNum
                     )
                     SettingSwitchRow(
+                        icon = CinemaIcons.LiveTv,
+                        title = "隐藏直播界面",
+                        subtitle = "开启后隐藏底部「直播」标签与「我的」页入口",
+                        checked = state.hideLive,
+                        onCheckedChange = onToggleHideLive
+                    )
+                    SettingSwitchRow(
                         icon = CinemaIcons.VisibilityOff,
                         title = "无痕浏览",
                         subtitle = "开启后不记录搜索历史与播放历史",
@@ -198,14 +207,16 @@ fun SettingCinemaScreen(
                 SettingSectionLabel("网络与数据")
                 Spacer(Modifier.height(8.dp))
                 CinemaGroupCard {
-                    CinemaMenuRow(
-                        icon = CinemaIcons.LiveTv,
-                        title = "自定义直播源地址",
-                        subtitle = "支持 M3U / M3U8 / TXT / JSON 网络或本地地址",
-                        trailingText = state.liveApiStatus,
-                        trailingHighlight = state.liveApiStatus == "已自定义",
-                        onClick = onEditLiveApi
-                    )
+                    if (!state.hideLive) {
+                        CinemaMenuRow(
+                            icon = CinemaIcons.LiveTv,
+                            title = "自定义直播源地址",
+                            subtitle = "支持 M3U / M3U8 / TXT / JSON 网络或本地地址",
+                            trailingText = state.liveApiStatus,
+                            trailingHighlight = state.liveApiStatus == "已自定义",
+                            onClick = onEditLiveApi
+                        )
+                    }
                     CinemaMenuRow(
                         icon = CinemaIcons.Dns,
                         title = "安全 DNS (DoH)",

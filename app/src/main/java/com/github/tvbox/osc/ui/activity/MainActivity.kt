@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.os.Process
 import android.view.KeyEvent
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentPagerAdapter
@@ -22,6 +23,8 @@ import com.github.tvbox.osc.ui.fragment.CacheFragment
 import com.github.tvbox.osc.ui.fragment.HomeFragment
 import com.github.tvbox.osc.ui.fragment.LiveFragment
 import com.github.tvbox.osc.ui.fragment.MyFragment
+import com.github.tvbox.osc.util.HawkConfig
+import com.orhanobut.hawk.Hawk
 import kotlin.system.exitProcess
 
 class MainActivity : BaseVbActivity<ActivityMainBinding>() {
@@ -37,6 +40,8 @@ class MainActivity : BaseVbActivity<ActivityMainBinding>() {
     var useCacheConfig = false
     private var exitTime = 0L
     private val selectedTabState = mutableIntStateOf(0)
+    private val hideLiveState = mutableStateOf(false)
+    private var lastNonLiveTab = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         window.setBackgroundDrawableResource(R.color.launch_bg)
@@ -46,6 +51,7 @@ class MainActivity : BaseVbActivity<ActivityMainBinding>() {
     override fun init() {
         App.getInstance().isNormalStart = true
         useCacheConfig = intent.extras?.getBoolean(IntentKey.CACHE_CONFIG_CHANGED, false) ?: false
+        hideLiveState.value = Hawk.get(HawkConfig.HIDE_LIVE, false)
 
         mBinding.bottomDock.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
@@ -54,9 +60,9 @@ class MainActivity : BaseVbActivity<ActivityMainBinding>() {
             CinemaTheme {
                 CinemaBottomDock(
                     selectedIndex = selectedTabState.intValue,
+                    showLive = !hideLiveState.value,
                     onSelect = { index ->
-                        selectedTabState.intValue = index
-                        mBinding.vp.setCurrentItem(index, false)
+                        goToTab(index)
                     }
                 )
             }
@@ -71,11 +77,28 @@ class MainActivity : BaseVbActivity<ActivityMainBinding>() {
 
         mBinding.vp.addOnPageChangeListener(object : SimpleOnPageChangeListener() {
             override fun onPageSelected(position: Int) {
+                if (hideLiveState.value && position == 1) {
+                    val target = if (lastNonLiveTab == 0) 2 else 0
+                    mBinding.vp.post { mBinding.vp.setCurrentItem(target, false) }
+                    return
+                }
+                if (position != 1) {
+                    lastNonLiveTab = position
+                }
                 selectedTabState.intValue = position
             }
         })
 
         goToTab(intent.getIntExtra(EXTRA_TAB, 0))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val hideLive = Hawk.get(HawkConfig.HIDE_LIVE, false)
+        hideLiveState.value = hideLive
+        if (hideLive && mBinding.vp.currentItem == 1) {
+            goToTab(0)
+        }
     }
 
     public override fun onNewIntent(intent: Intent) {
@@ -98,8 +121,12 @@ class MainActivity : BaseVbActivity<ActivityMainBinding>() {
     /** 切换底部 tab(直播标题栏返回/我的页入口/通知点击等统一入口) */
     fun goToTab(index: Int) {
         if (index < 0 || index >= fragments.size) return
-        selectedTabState.intValue = index
-        mBinding.vp.currentItem = index
+        val target = if (hideLiveState.value && index == 1) 0 else index
+        if (target != 1) {
+            lastNonLiveTab = target
+        }
+        selectedTabState.intValue = target
+        mBinding.vp.setCurrentItem(target, false)
     }
 
     /** 订阅源或自定义直播源更新后，通知直播 Tab 原地刷新频道列表 */

@@ -36,23 +36,28 @@ import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTokens
 
 private data class DockTab(
+    val tabIndex: Int,
     val title: String,
     val icon: ImageVector
 )
 
 private val cinemaDockTabs = listOf(
-    DockTab("首页", Icons.Rounded.Home),
-    DockTab("直播", CinemaIcons.LiveTv),
-    DockTab("缓存", CinemaIcons.DownloadForOffline),
-    DockTab("我的", Icons.Rounded.Person)
+    DockTab(0, "首页", Icons.Rounded.Home),
+    DockTab(1, "直播", CinemaIcons.LiveTv),
+    DockTab(2, "缓存", CinemaIcons.DownloadForOffline),
+    DockTab(3, "我的", Icons.Rounded.Person)
 )
 
 @Composable
 fun CinemaBottomDock(
     selectedIndex: Int,
+    showLive: Boolean = true,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val visibleTabs = remember(showLive) {
+        if (showLive) cinemaDockTabs else cinemaDockTabs.filter { it.tabIndex != 1 }
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -73,8 +78,8 @@ fun CinemaBottomDock(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                cinemaDockTabs.forEachIndexed { index, tab ->
-                    val selected = index == selectedIndex
+                visibleTabs.forEach { tab ->
+                    val selected = tab.tabIndex == selectedIndex
                     val pillBg by animateColorAsState(
                         targetValue = if (selected) CinemaTokens.GoldSoft else Color.Transparent,
                         animationSpec = tween(180),
@@ -93,7 +98,7 @@ fun CinemaBottomDock(
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
-                            ) { onSelect(index) }
+                            ) { onSelect(tab.tabIndex) }
                             .padding(vertical = 7.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
