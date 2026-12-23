@@ -1,54 +1,76 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 全屏右侧暗黑影院选集抽屉 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/bg"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_gravity="center"
-    android:background="?attr/colorSurface"
+    android:layout_height="match_parent"
+    android:background="#F20C101A"
     android:orientation="vertical"
-    android:paddingTop="20dp"
-    android:paddingBottom="10dp"
-    android:gravity="center_horizontal">
+    android:paddingTop="18dp"
+    android:paddingBottom="14dp">
 
-
-
+    <!-- 顶部标题栏：选集数 + 排序胶囊 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center">
-        <!--        线路列表-->
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/mGridViewFlag"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp">
+
+        <TextView
+            android:id="@+id/tvSeriesTitle"
             android:layout_width="0dp"
+            android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_height="30dp"
-            android:layout_margin="10dp"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            app:tv_horizontalSpacingWithMargins="@dimen/dp_10"
-            app:tv_selectedItemIsCentered="true"
-            tools:listitem="@layout/item_select_flag"
-            />
+            android:text="选集"
+            android:textColor="#F2F4F8"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
         <TextView
             android:id="@+id/tvSort"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="倒序"
-            android:drawableRight="@drawable/ic_sort_18"
-            android:textColor="?attr/colorOnSurface"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_player_pill_gold"
+            android:drawableEnd="@drawable/ic_sort_18"
             android:drawablePadding="4dp"
-            android:paddingVertical="6dp"
-            android:layout_marginRight="20dp"
-            />
+            android:drawableTint="#F3C567"
+            android:gravity="center"
+            android:paddingHorizontal="11dp"
+            android:text="正序"
+            android:textColor="#F3C567"
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- 多线路横向胶囊条 -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/mGridViewFlag"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:clipToPadding="false"
+        android:paddingHorizontal="16dp"
+        tools:listitem="@layout/item_select_flag" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="12dp"
+        android:background="#16FFFFFF" />
+
+    <!-- 等宽对齐网格选集列表 -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv"
-        android:layout_width="360dp"
-        android:layout_height="wrap_content"
-        tools:listitem="@layout/item_series"
-        />
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="12dp"
+        tools:listitem="@layout/item_series" />
 
 </LinearLayout>

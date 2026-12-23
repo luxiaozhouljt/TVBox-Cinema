@@ -51,8 +51,7 @@ public class App extends MultiDexApplication {
         super.onCreate();
         instance = this;
         initParams();
-        // Material You 动态取色(Android 12+ 跟随壁纸, 低版本无操作保持品牌蓝)
-        DynamicColors.applyToActivitiesIfAvailable(this);
+        // 全局锁定暗黑影院沉浸主题（不应用系统壁纸动态取色）
         // OKGo
         OkGoHelper.init(); //台标获取
         // 初始化Web服务器
@@ -92,23 +91,25 @@ public class App extends MultiDexApplication {
         Hawk.init(this).build();
         Hawk.put(HawkConfig.DEBUG_OPEN, false);
 
-        putDefault(HawkConfig.HOME_REC, 0);                  //推荐: 0=豆瓣热播, 1=站点推荐
-        putDefault(HawkConfig.PLAY_TYPE, 2);                 //播放器: 0=系统, 1=IJK, 2=Exo
+        putDefault(HawkConfig.HOME_REC, 1);                  //推荐: 0=豆瓣热播, 1=站点推荐（首次启动直接展示内置源）
+        putDefault(HawkConfig.PLAY_TYPE, 2);                 //播放器: 0=系统, 1=IJK, 2=Exo（默认硬解优先）
         putDefault(HawkConfig.IJK_CODEC, "硬解码");           //IJK解码: 软解码, 硬解码
         putDefault(HawkConfig.BACKGROUND_PLAY_TYPE,2);           //后台播放: 0 关闭,1 开启,2 画中画
         putDefault(HawkConfig.DOH_URL, 0);                   //安全DNS: 0=关闭, 1=腾讯, 2=阿里, 3=360, 4=Google, 5=AdGuard, 6=Quad9
-        putDefault(HawkConfig.PLAY_SCALE, 0);                //画面缩放: 0=默认, 1=16:9, 2=4:3, 3=填充, 4=原始, 5=裁剪
+        putDefault(HawkConfig.PLAY_SCALE, 0);                //画面缩放: 0=正常适配, 5=铺满全屏
+        Hawk.put(HawkConfig.PLAY_SCALE, PlayerHelper.normalizeScaleType(Hawk.get(HawkConfig.PLAY_SCALE, 0)));
         putDefault(HawkConfig.HISTORY_NUM, 2);                //历史记录数量: 0=30, 1=50, 2=70
         putDefaultApi();
     }
 
     private void putDefaultApi() {
         String[] apis = getResources().getStringArray(R.array.api);
-        if(!Hawk.contains(HawkConfig.API_URL) && !Hawk.contains(HawkConfig.SUBSCRIPTIONS) && !TextUtils.isEmpty(apis[0])){
+        if(!Hawk.contains(HawkConfig.API_URL) && !Hawk.contains(HawkConfig.SUBSCRIPTIONS) && apis.length > 0 && !TextUtils.isEmpty(apis[0])){
             List<Subscription> subscriptions = new ArrayList<>();
             for (int i = 0; i < apis.length; i++) {
                 if (i==0){
-                    subscriptions.add(new Subscription("订阅: 1", apis[0]).setChecked(true));
+                    String defaultName = apis[0].startsWith("assets://") ? "默认公开源" : "订阅: 1";
+                    subscriptions.add(new Subscription(defaultName, apis[0]).setChecked(true));
                     Hawk.put(HawkConfig.API_URL,apis[0]);
                 }else {
                     subscriptions.add(new Subscription("订阅: "+(i+1), apis[i]));

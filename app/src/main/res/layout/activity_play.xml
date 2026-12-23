@@ -19,7 +19,7 @@
         android:layout_gravity="center"
         android:indeterminate="true"
         android:saveEnabled="false"
-        app:indicatorColor="@color/white"
+        app:indicatorColor="#E5A93B"
         app:indicatorSize="48dp"
         app:trackCornerRadius="2dp"
         app:trackThickness="3dp"/>

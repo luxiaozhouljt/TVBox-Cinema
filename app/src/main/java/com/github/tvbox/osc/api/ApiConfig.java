@@ -41,12 +41,15 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -71,6 +74,7 @@ public class ApiConfig {
 
     private JarLoader jarLoader = new JarLoader();
     private JsLoader jsLoader = new JsLoader();
+    private final ConcurrentHashMap<String, Spider> builtinSpiders = new ConcurrentHashMap<>();
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -146,6 +150,23 @@ public class ApiConfig {
         String apiUrl = Hawk.get(HawkConfig.API_URL, "");
         if (apiUrl.isEmpty()) {
             callback.error("-1");
+            return;
+        }
+        if (apiUrl.startsWith("assets://")) {
+            String assetPath = apiUrl.substring("assets://".length());
+            try (InputStream is = App.getInstance().getAssets().open(assetPath);
+                 BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    sb.append(line).append('\n');
+                }
+                parseJson(apiUrl, sb.toString());
+                postOnMain(callback::success);
+            } catch (Throwable th) {
+                th.printStackTrace();
+                postOnMain(() -> callback.error("读取内置配置失败"));
+            }
             return;
         }
         File cache = new File(App.getInstance().getFilesDir().getAbsolutePath() + "/" + MD5.encode(apiUrl));
@@ -726,6 +747,15 @@ public class ApiConfig {
     }
 
     public Spider getCSP(SourceBean sourceBean) {
+        if (sourceBean != null && sourceBean.getApi() != null && sourceBean.getApi().startsWith("builtin://")) {
+            String cacheKey = sourceBean.getKey() + "|" + sourceBean.getExt();
+            Spider cached = builtinSpiders.get(cacheKey);
+            if (cached != null) return cached;
+            BuiltinCatalogSpider builtin = new BuiltinCatalogSpider();
+            builtin.init(App.getInstance(), sourceBean.getExt());
+            builtinSpiders.put(cacheKey, builtin);
+            return builtin;
+        }
         boolean js = sourceBean.getApi().endsWith(".js") || sourceBean.getApi().contains(".js?");
         if (js) return jsLoader.getSpider(sourceBean.getKey(), sourceBean.getApi(), sourceBean.getExt(), sourceBean.getJar());
         return jarLoader.getSpider(sourceBean.getKey(), sourceBean.getApi(), sourceBean.getExt(), sourceBean.getJar());

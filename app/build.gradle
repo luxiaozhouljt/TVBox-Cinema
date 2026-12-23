@@ -47,22 +47,36 @@ android {
         exclude 'META-INF/beans.xml'
     }
 
+    def localProps = new Properties()
+    def localPropsFile = rootProject.file('local.properties')
+    if (localPropsFile.exists()) {
+        localPropsFile.withInputStream { localProps.load(it) }
+    }
+    def ksPath = localProps.getProperty('signing.storeFile', '')
+    def hasCustomKeystore = ksPath != null && !ksPath.trim().isEmpty() && file(ksPath).exists()
+
     signingConfigs {
-        config {
-            keyAlias 'kertou'
-            keyPassword 'uE=XdNG5UE5Q+^cGVep9v7gR'
-            storeFile file('../kertou-tvplayer.jks')
-            storePassword 'uE=XdNG5UE5Q+^cGVep9v7gR'
+        if (hasCustomKeystore) {
+            config {
+                storeFile file(ksPath)
+                keyAlias localProps.getProperty('signing.keyAlias', '')
+                keyPassword localProps.getProperty('signing.keyPassword', '')
+                storePassword localProps.getProperty('signing.storePassword', '')
+            }
         }
     }
 
     buildTypes {
         debug {
-            signingConfig signingConfigs.config
+            if (hasCustomKeystore) {
+                signingConfig signingConfigs.config
+            }
         }
 
         release {
-            signingConfig signingConfigs.config
+            if (hasCustomKeystore) {
+                signingConfig signingConfigs.config
+            }
             minifyEnabled false
         }
     }
@@ -83,6 +97,9 @@ android {
     kotlinOptions {
         jvmTarget = '1.8'
     }
+    composeOptions {
+        kotlinCompilerExtensionVersion = '1.5.14'
+    }
 
     lint {
         checkReleaseBuilds false
@@ -90,6 +107,7 @@ android {
     }
     buildFeatures {
         viewBinding true
+        compose true
     }
 }
 
@@ -169,6 +187,17 @@ dependencies {
     implementation project(":crash")
     //dlna投屏(jitpack原坐标已不可用,改为本地模块)
     implementation project(':dlna-dmc')
-    // Lifecycles only (without ViewModel or LiveData)
-    implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.2.0"
+    // Lifecycles & Jetpack Compose (兼容 Kotlin 1.9.24 + okgo 3.0.4/OkHttp 3.12)
+    implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.8.3"
+    implementation "androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3"
+    implementation "androidx.lifecycle:lifecycle-runtime-compose:2.8.3"
+    implementation "androidx.activity:activity-compose:1.9.0"
+    implementation platform("androidx.compose:compose-bom:2024.06.00")
+    implementation "androidx.compose.ui:ui"
+    implementation "androidx.compose.ui:ui-graphics"
+    implementation "androidx.compose.ui:ui-tooling-preview"
+    implementation "androidx.compose.foundation:foundation"
+    implementation "androidx.compose.material3:material3"
+    implementation "androidx.compose.material:material-icons-extended"
+    debugImplementation "androidx.compose.ui:ui-tooling"
 }

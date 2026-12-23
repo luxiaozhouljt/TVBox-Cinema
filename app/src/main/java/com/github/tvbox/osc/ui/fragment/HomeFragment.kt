@@ -3,143 +3,179 @@ package com.github.tvbox.osc.ui.fragment
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
-import android.view.Gravity
-import android.widget.TextView
-import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentStatePagerAdapter
+import android.os.Looper
+import android.text.TextUtils
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.DiffUtil
-import com.angcyo.tablayout.delegate.ViewPager1Delegate.Companion.install
-import com.blankj.utilcode.util.ConvertUtils
-import com.blankj.utilcode.util.ScreenUtils
 import com.blankj.utilcode.util.ToastUtils
-import com.github.tvbox.osc.R
 import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.api.ApiConfig.LoadConfigCallback
 import com.github.tvbox.osc.base.App
-import com.github.tvbox.osc.base.BaseLazyFragment
 import com.github.tvbox.osc.base.BaseVbFragment
 import com.github.tvbox.osc.bean.AbsSortXml
-import com.github.tvbox.osc.bean.MovieSort.SortData
+import com.github.tvbox.osc.bean.AbsXml
+import com.github.tvbox.osc.bean.Movie
+import com.github.tvbox.osc.bean.MovieSort
 import com.github.tvbox.osc.bean.SourceBean
 import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
 import com.github.tvbox.osc.constant.IntentKey
 import com.github.tvbox.osc.databinding.FragmentHomeBinding
 import com.github.tvbox.osc.server.ControlManager
+import com.github.tvbox.osc.ui.activity.DetailActivity
 import com.github.tvbox.osc.ui.activity.FastSearchActivity
 import com.github.tvbox.osc.ui.activity.MainActivity
 import com.github.tvbox.osc.ui.activity.SubscriptionActivity
-import com.github.tvbox.osc.ui.adapter.SelectDialogAdapter.SelectDialogInterface
-import com.github.tvbox.osc.ui.dialog.LastViewedDialog
-import com.github.tvbox.osc.ui.dialog.SelectDialog
-import com.github.tvbox.osc.ui.dialog.TipDialog
+import com.github.tvbox.osc.ui.cinema.screens.CategoryFeedState
+import com.github.tvbox.osc.ui.cinema.screens.HomeCinemaScreen
+import com.github.tvbox.osc.ui.cinema.screens.HomeCinemaUiState
+import com.github.tvbox.osc.ui.cinema.theme.CinemaTheme
 import com.github.tvbox.osc.util.DefaultConfig
 import com.github.tvbox.osc.util.HawkConfig
 import com.github.tvbox.osc.util.HeavyTaskUtil
 import com.github.tvbox.osc.viewmodel.SourceViewModel
-import com.lxj.xpopup.XPopup
 import com.orhanobut.hawk.Hawk
-import com.owen.tvrecyclerview.widget.TvRecyclerView
-import com.owen.tvrecyclerview.widget.V7GridLayoutManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
 
-    /**
-     * 提供给主页返回操作
-     */
-    val tabIndex: Int
-        get() = mBinding.tabLayout.currentItemIndex
-
-    /**
-     * 提供给主页返回操作
-     */
-    val allFragments: List<BaseLazyFragment>
-        get() = fragments
-
     private var sourceViewModel: SourceViewModel? = null
-    private val fragments: MutableList<BaseLazyFragment> = ArrayList()
-    private val mHandler = Handler()
+    private val mHandler = Handler(Looper.getMainLooper())
+    private val uiState = mutableStateOf(HomeCinemaUiState())
 
-    /**
-     * 顶部tabs分类集合,用于渲染tab页,每个tab对应fragment内的数据
-     */
-    private var mSortDataList: List<SortData> = ArrayList()
     private var dataInitOk = false
     private var jarInitOk = false
-
-    var errorTipDialog: TipDialog? = null
-
-    /**
-     * true: 配置变更重载
-     * false: 全部重载(api变更、重启app等)
-     */
     var onlyConfigChanged = false
+
+    /** 记录当前正在加载列表的分类 ID，防止并发切分类串数据 */
+    private var pendingListCategoryId: String? = null
+    private val folderStacks = HashMap<Int, ArrayDeque<Pair<String, String?>>>()
 
     override fun init() {
         ControlManager.get().startServer()
-        mBinding.nameContainer.setOnClickListener {
-            if (dataInitOk && jarInitOk) {
-                showSiteSwitch()
-            } else {
-                ToastUtils.showShort("数据源未加载，长按刷新或切换订阅")
+        mBinding.composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        mBinding.composeView.setContent {
+            CinemaTheme {
+                HomeCinemaScreen(
+                    state = uiState.value,
+                    onOpenSiteSwitch = { openSiteSheet() },
+                    onDismissSiteSwitch = {
+                        uiState.value = uiState.value.copy(showSiteSheet = false)
+                    },
+                    onSelectSite = { site ->
+                        uiState.value = uiState.value.copy(showSiteSheet = false)
+                        ApiConfig.get().setSourceBean(site)
+                        reloadSources(reloadFullConfig = false)
+                    },
+                    onOpenSubscriptions = { jumpActivity(SubscriptionActivity::class.java) },
+                    onRefreshAll = { reloadSources(reloadFullConfig = true) },
+                    onOpenSearch = { jumpActivity(FastSearchActivity::class.java) },
+                    onSelectTab = { index -> selectCategoryTab(index) },
+                    onOpenFilter = {
+                        uiState.value = uiState.value.copy(showFilterSheet = true)
+                    },
+                    onDismissFilter = {
+                        uiState.value = uiState.value.copy(showFilterSheet = false)
+                    },
+                    onApplyFilter = { selectedFilters -> applyCategoryFilters(selectedFilters) },
+                    onLoadMoreCategory = { sortData -> loadCategoryPage(sortData, reset = false) },
+                    onRetryCategory = { sortData -> loadCategoryPage(sortData, reset = true) },
+                    onClickVideo = { video -> handleVideoClick(video) },
+                    onLongClickVideo = { video -> openSearchFor(video.name.orEmpty()) },
+                    onClickHistory = { vod -> openHistoryDetail(vod) }
+                )
             }
         }
-        mBinding.nameContainer.setOnLongClickListener {
-            refreshHomeSources()
-            true
-        }
-        mBinding.search.setOnClickListener {
-            jumpActivity(FastSearchActivity::class.java)
-        }
-        setLoadSir(mBinding.contentLayout)
         initViewModel()
+        loadContinueWatching()
         initData()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        loadContinueWatching()
     }
 
     private fun initViewModel() {
         sourceViewModel = ViewModelProvider(this).get(SourceViewModel::class.java)
-        sourceViewModel?.sortResult?.observe(this) { absXml: AbsSortXml? ->
-            showSuccess()
-            mSortDataList =
-                if (absXml?.classes != null && absXml.classes.sortList != null) {
-                    DefaultConfig.adjustSort(
-                        ApiConfig.get().homeSourceBean.key,
-                        absXml.classes.sortList,
-                        true
-                    )
-                } else {
-                    DefaultConfig.adjustSort(ApiConfig.get().homeSourceBean.key, ArrayList(), true)
+
+        sourceViewModel?.sortResult?.observe(viewLifecycleOwner) { absXml: AbsSortXml? ->
+            val homeBean = ApiConfig.get().homeSourceBean
+            val homeKey = homeBean?.key ?: ""
+            val rawSorts = absXml?.classes?.sortList ?: ArrayList()
+            val adjusted = DefaultConfig.adjustSort(homeKey, rawSorts, true)
+            val tabs = if (Hawk.get(HawkConfig.HOME_REC, 1) == 2 && adjusted.isNotEmpty() && adjusted[0].id == "my0") {
+                adjusted.drop(1)
+            } else {
+                adjusted
+            }
+            val featured = absXml?.videoList
+                ?.distinctBy { "${it.sourceKey}_${it.id}_${it.name}" }
+                ?: emptyList()
+
+            uiState.value = uiState.value.copy(
+                siteName = homeBean?.name?.takeIf { it.isNotBlank() } ?: "TVBox",
+                activeSiteKey = homeKey,
+                isBootLoading = false,
+                bootError = null,
+                tabs = tabs,
+                selectedTabIndex = 0,
+                featuredVideos = featured,
+                categoryFeeds = emptyMap()
+            )
+            // 若关闭了精选页，自动加载第一个分类
+            tabs.firstOrNull()?.let { first ->
+                if (first.id != "my0") {
+                    loadCategoryPage(first, reset = true)
                 }
-            initViewPager(absXml)
+            }
+        }
+
+        sourceViewModel?.listResult?.observe(viewLifecycleOwner) { absXml: AbsXml? ->
+            val targetId = pendingListCategoryId ?: return@observe
+            val feeds = uiState.value.categoryFeeds.toMutableMap()
+            val current = feeds[targetId] ?: CategoryFeedState()
+            val newVideos = absXml?.movie?.videoList ?: emptyList()
+            val pageCount = absXml?.movie?.pagecount ?: 1
+
+            val merged = if (current.page <= 1) {
+                newVideos
+            } else {
+                current.videos + newVideos
+            }
+            feeds[targetId] = current.copy(
+                videos = merged,
+                page = current.page + 1,
+                maxPage = pageCount.coerceAtLeast(current.page),
+                isLoading = false,
+                isLoadingMore = false,
+                hasLoaded = true,
+                errorMsg = if (merged.isEmpty()) "当前分类暂无可播内容" else null
+            )
+            uiState.value = uiState.value.copy(categoryFeeds = feeds)
         }
     }
 
     private fun initData() {
-        val mainActivity = mActivity as MainActivity
-        onlyConfigChanged = mainActivity.useCacheConfig
+        val mainActivity = mActivity as? MainActivity
+        onlyConfigChanged = mainActivity?.useCacheConfig ?: false
 
         val home = ApiConfig.get().homeSourceBean
         if (home != null && !home.name.isNullOrEmpty()) {
-            mBinding.tvName.text = home.name
-            mBinding.tvName.postDelayed({ mBinding.tvName.isSelected = true }, 2000)
+            uiState.value = uiState.value.copy(siteName = home.name, activeSiteKey = home.key ?: "")
         }
+        uiState.value = uiState.value.copy(isBootLoading = true, bootError = null)
 
-        showLoading()
-        // 首帧性能: 本方法在首页视图实例化(应用首帧布局)期间执行, 而 loadConfig/loadJar 首次
-        // 触碰 OkGo/OkHttp 类栈并构建请求(实测数百 ms), jar 缓存命中时 DexClassLoader 加载
-        // 也在此链路上——全部挪到后台线程执行。回调统一经 mHandler(主线程)回到本类,
-        // 缓存命中/空订阅的同步回调也只做 mHandler.post, 线程安全。
         HeavyTaskUtil.executeNewTask {
-            when{
+            when {
                 dataInitOk && jarInitOk -> {
-                    //正常初始化会先加载,最终到这,此时数据有以下几种情况
-                    // 1. api/jar/spider等均加载完,正常显示数据。2. 缺失spider(存疑?)/api配置有问题同样加载(最后空布局 或 只有豆瓣首页)
-                    sourceViewModel?.getSort(ApiConfig.get().homeSourceBean.key)
+                    sourceViewModel?.getSort(ApiConfig.get().homeSourceBean?.key)
                 }
                 dataInitOk && !jarInitOk -> {
                     loadJar()
@@ -151,19 +187,18 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
         }
     }
 
-    private fun loadConfig(){
+    private fun loadConfig() {
         ApiConfig.get().loadConfig(onlyConfigChanged, object : LoadConfigCallback {
-
             override fun retry() {
                 mHandler.post { initData() }
             }
 
             override fun success() {
                 dataInitOk = true
-                if (ApiConfig.get().spider.isEmpty()) {
+                if (ApiConfig.get().spider.isNullOrEmpty()) {
                     jarInitOk = true
                 }
-                mHandler.postDelayed({ initData() }, 50)
+                mHandler.postDelayed({ initData() }, 40)
             }
 
             override fun error(msg: String) {
@@ -174,142 +209,221 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
                         initData()
                     }
                 } else {
-                    showTipDialog(msg)
+                    mHandler.post {
+                        uiState.value = uiState.value.copy(
+                            isBootLoading = false,
+                            bootError = msg.ifBlank { "订阅加载失败，请重试或切换订阅源" }
+                        )
+                    }
                 }
             }
         }, activity)
     }
 
-    private fun loadJar(){
-        if (!ApiConfig.get().spider.isNullOrEmpty()) {
+    private fun loadJar() {
+        val spider = ApiConfig.get().spider
+        if (!spider.isNullOrEmpty()) {
             ApiConfig.get().loadJar(
                 onlyConfigChanged,
-                ApiConfig.get().spider,
+                spider,
                 object : LoadConfigCallback {
                     override fun success() {
                         jarInitOk = true
-                        mHandler.postDelayed({
-                            if (!onlyConfigChanged) {
-                                queryHistory()
-                            }
-                            initData()
-                        }, 50)
+                        mHandler.postDelayed({ initData() }, 40)
                     }
 
                     override fun retry() {}
+
                     override fun error(msg: String) {
                         jarInitOk = true
                         mHandler.post {
-                            ToastUtils.showShort("更新订阅失败")
+                            ToastUtils.showShort("扩展源加载失败，继续加载基础源")
                             initData()
                         }
                     }
-                })
+                }
+            )
+        } else {
+            jarInitOk = true
+            mHandler.post { initData() }
         }
     }
 
-    private fun showTipDialog(msg: String) {
-        if (errorTipDialog == null) {
-            errorTipDialog =
-                TipDialog(requireActivity(), msg, "重试", "取消", object : TipDialog.OnListener {
-                    override fun left() {
-                        mHandler.post {
-                            initData()
-                            errorTipDialog?.hide()
+    private fun loadContinueWatching() {
+        lifecycleScope.launch {
+            val list = withContext(Dispatchers.IO) {
+                try {
+                    RoomDataManger.getAllVodRecord(20).map { vod ->
+                        if (!vod.playNote.isNullOrEmpty()) {
+                            vod.note = vod.playNote
                         }
+                        vod
                     }
-
-                    override fun right() {
-                        dataInitOk = true
-                        jarInitOk = true
-                        mHandler.post {
-                            initData()
-                            errorTipDialog?.hide()
-                        }
-                    }
-
-                    override fun cancel() {
-                        dataInitOk = true
-                        jarInitOk = true
-                        mHandler.post {
-                            initData()
-                            errorTipDialog?.hide()
-                        }
-                    }
-
-                    override fun onTitleClick() {
-                        errorTipDialog?.hide()
-                        jumpActivity(SubscriptionActivity::class.java)
-                    }
-                })
+                } catch (_: Throwable) {
+                    emptyList()
+                }
+            }
+            uiState.value = uiState.value.copy(continueWatching = list)
         }
-        if (!errorTipDialog!!.isShowing) errorTipDialog!!.show()
     }
 
-    private fun getTabTextView(text: String): TextView {
-        val textView = TextView(mContext)
-        textView.text = text
-        textView.gravity = Gravity.CENTER
-        textView.setPadding(
-            ConvertUtils.dp2px(20f),
-            ConvertUtils.dp2px(10f),
-            ConvertUtils.dp2px(5f),
-            ConvertUtils.dp2px(10f)
+    private fun selectCategoryTab(index: Int) {
+        val tabs = uiState.value.tabs
+        if (index !in tabs.indices) return
+        uiState.value = uiState.value.copy(selectedTabIndex = index)
+        val tab = tabs[index]
+        if (tab.id != "my0") {
+            val existing = uiState.value.categoryFeeds[tab.id]
+            if (existing == null || !existing.hasLoaded) {
+                loadCategoryPage(tab, reset = true)
+            }
+        }
+    }
+
+    private fun applyCategoryFilters(selectedFilters: Map<String, String>) {
+        val activeTab = uiState.value.tabs.getOrNull(uiState.value.selectedTabIndex) ?: return
+        activeTab.filterSelect.clear()
+        selectedFilters.forEach { (k, v) ->
+            if (v.isNotEmpty()) activeTab.filterSelect[k] = v
+        }
+        uiState.value = uiState.value.copy(
+            showFilterSheet = false,
+            filterRevision = uiState.value.filterRevision + 1
         )
-        return textView
+        loadCategoryPage(activeTab, reset = true)
     }
 
-    private fun initViewPager(absXml: AbsSortXml?) {
-        if (mSortDataList.isNotEmpty()) {
-            mBinding.tabLayout.removeAllViews()
-            fragments.clear()
-            for (data in mSortDataList) {
-                mBinding.tabLayout.addView(getTabTextView(data.name))
-                if (data.id == "my0") { //tab是主页,添加主页fragment 根据设置项显示豆瓣热门/站点推荐(每个源不一样)/历史记录
-                    if (Hawk.get(
-                            HawkConfig.HOME_REC,
-                            0
-                        ) == 1 && absXml != null && absXml.videoList != null && absXml.videoList.size > 0
-                    ) { //站点推荐
-                        fragments.add(UserFragment.newInstance(absXml.videoList))
-                    } else { //豆瓣热门/历史记录
-                        fragments.add(UserFragment.newInstance(null))
-                    }
-                } else { //来自源的分类
-                    fragments.add(GridFragment.newInstance(data))
-                }
-            }
-            if (Hawk.get(HawkConfig.HOME_REC, 0) == 2) { //关闭主页
-                mBinding.tabLayout.removeViewAt(0)
-                fragments.removeAt(0)
-            }
+    private fun loadCategoryPage(sortData: MovieSort.SortData, reset: Boolean) {
+        val feeds = uiState.value.categoryFeeds.toMutableMap()
+        val prev = feeds[sortData.id] ?: CategoryFeedState()
+        val nextPage = if (reset) 1 else prev.page
+        if (!reset && (prev.isLoadingMore || nextPage > prev.maxPage)) return
 
-            //重新渲染vp
-            mBinding.mViewPager.adapter =
-                object : FragmentStatePagerAdapter(getChildFragmentManager()) {
-                    override fun getItem(position: Int): Fragment {
-                        return fragments[position]
-                    }
-
-                    override fun getCount(): Int {
-                        return fragments.size
-                    }
-                }
-            //tab和vp绑定
-            install(mBinding.mViewPager, mBinding.tabLayout, true)
+        pendingListCategoryId = sortData.id
+        feeds[sortData.id] = if (reset) {
+            CategoryFeedState(page = 1, maxPage = 1, isLoading = true, isLoadingMore = false)
+        } else {
+            prev.copy(isLoadingMore = true)
         }
+        uiState.value = uiState.value.copy(categoryFeeds = feeds)
+        sourceViewModel?.getList(sortData, nextPage)
+    }
+
+    private fun handleVideoClick(video: Movie.Video) {
+        val activeTab = uiState.value.tabs.getOrNull(uiState.value.selectedTabIndex)
+        val uiTag = activeTab?.flag?.firstOrNull() ?: '0'
+        if ((uiTag == '1' || uiTag == '2') && (video.tag == "folder" || video.tag == "cover") && activeTab != null) {
+            val stack = folderStacks.getOrPut(uiState.value.selectedTabIndex) { ArrayDeque() }
+            stack.addLast(activeTab.id to activeTab.flag)
+            activeTab.id = video.id
+            activeTab.flag = if (video.tag == "folder") "1" else null
+            loadCategoryPage(activeTab, reset = true)
+            return
+        }
+
+        val homeSourceBean = ApiConfig.get().homeSourceBean
+        val allowFastSearch = activeTab == null ||
+            activeTab.flag.isNullOrEmpty() ||
+            activeTab.flag.length < 2 ||
+            activeTab.flag[1] == '1'
+        val bundle = Bundle().apply {
+            putString("id", video.id)
+            putString("sourceKey", video.sourceKey ?: homeSourceBean?.key ?: "")
+            putString("title", video.name)
+        }
+        if (homeSourceBean != null && homeSourceBean.isQuickSearch && Hawk.get(HawkConfig.FAST_SEARCH_MODE, false) && allowFastSearch) {
+            jumpActivity(FastSearchActivity::class.java, bundle)
+        } else if (TextUtils.isEmpty(video.id) || video.id.startsWith("msearch:")) {
+            jumpActivity(FastSearchActivity::class.java, bundle)
+        } else {
+            jumpActivity(DetailActivity::class.java, bundle)
+        }
+    }
+
+    private fun openHistoryDetail(vod: VodInfo) {
+        val bundle = Bundle().apply {
+            putString("id", vod.id)
+            putString("sourceKey", vod.sourceKey)
+        }
+        jumpActivity(DetailActivity::class.java, bundle)
+    }
+
+    private fun openSearchFor(title: String) {
+        if (title.isBlank()) return
+        val bundle = Bundle().apply { putString("title", title) }
+        jumpActivity(FastSearchActivity::class.java, bundle)
+    }
+
+    private fun openSiteSheet() {
+        val sites = ApiConfig.get().sourceBeanList ?: emptyList()
+        uiState.value = uiState.value.copy(
+            availableSites = sites.toList(),
+            activeSiteKey = ApiConfig.get().homeSourceBean?.key ?: "",
+            showSiteSheet = true
+        )
     }
 
     /**
-     * 提供给主页返回操作
+     * 原地重载首页数据，无需重启 MainActivity（避免 singleTop + 缺 FLAG_ACTIVITY_NEW_TASK 导致切源无响应）
+     * @param reloadFullConfig true=切换了订阅源或手动刷新（重拉配置+jar）；false=仅切换当前订阅下的站点或设置
      */
-    fun scrollToFirstTab(): Boolean {
-        return if (mBinding.tabLayout.currentItemIndex != 0) {
-            mBinding.mViewPager.setCurrentItem(0, false)
-            true
+    fun reloadSources(reloadFullConfig: Boolean) {
+        mHandler.removeCallbacksAndMessages(null)
+        pendingListCategoryId = null
+        folderStacks.clear()
+        val home = ApiConfig.get().homeSourceBean
+        uiState.value = uiState.value.copy(
+            siteName = if (!reloadFullConfig && home != null && !home.name.isNullOrEmpty()) home.name else uiState.value.siteName,
+            activeSiteKey = if (!reloadFullConfig && home != null) (home.key ?: "") else "",
+            isBootLoading = true,
+            bootError = null,
+            tabs = emptyList(),
+            selectedTabIndex = 0,
+            featuredVideos = emptyList(),
+            categoryFeeds = emptyMap(),
+            showSiteSheet = false,
+            showFilterSheet = false
+        )
+        if (reloadFullConfig || !dataInitOk || !jarInitOk) {
+            dataInitOk = false
+            jarInitOk = false
+            onlyConfigChanged = false
+            (mActivity as? MainActivity)?.useCacheConfig = false
+            initData()
         } else {
-            false
+            HeavyTaskUtil.executeNewTask {
+                sourceViewModel?.getSort(ApiConfig.get().homeSourceBean?.key)
+            }
         }
+    }
+
+    /** 供 MainActivity 返回键调用：文件夹回退 -> 回到首个分类 -> 交给宿主退出 */
+    fun handleBack(): Boolean {
+        val state = uiState.value
+        if (state.showFilterSheet) {
+            uiState.value = state.copy(showFilterSheet = false)
+            return true
+        }
+        if (state.showSiteSheet) {
+            uiState.value = state.copy(showSiteSheet = false)
+            return true
+        }
+        val activeTab = state.tabs.getOrNull(state.selectedTabIndex)
+        if (activeTab != null) {
+            val stack = folderStacks[state.selectedTabIndex]
+            if (stack != null && stack.isNotEmpty()) {
+                val (prevId, prevFlag) = stack.removeLast()
+                activeTab.id = prevId
+                activeTab.flag = prevFlag
+                loadCategoryPage(activeTab, reset = true)
+                return true
+            }
+        }
+        if (state.selectedTabIndex != 0) {
+            selectCategoryTab(0)
+            return true
+        }
+        return false
     }
 
     override fun onPause() {
@@ -317,76 +431,8 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
         mHandler.removeCallbacksAndMessages(null)
     }
 
-    private fun showSiteSwitch() {
-        val sites = ApiConfig.get().sourceBeanList
-        if (sites.size > 0) {
-            val dialog = SelectDialog<SourceBean>(requireActivity())
-            val tvRecyclerView = dialog.findViewById<TvRecyclerView>(R.id.list)
-            tvRecyclerView.setLayoutManager(V7GridLayoutManager(dialog.context, 2))
-            dialog.setTip("请选择首页数据源")
-            dialog.setAdapter(object : SelectDialogInterface<SourceBean?> {
-                override fun click(value: SourceBean?, pos: Int) {
-                    ApiConfig.get().setSourceBean(value)
-                    refreshHomeSources()
-                }
-
-                override fun getDisplay(source: SourceBean?): String {
-                    return if (source == null) "" else source.name
-                }
-            }, object : DiffUtil.ItemCallback<SourceBean>() {
-                override fun areItemsTheSame(oldItem: SourceBean, newItem: SourceBean): Boolean {
-                    return oldItem === newItem
-                }
-
-                override fun areContentsTheSame(oldItem: SourceBean, newItem: SourceBean): Boolean {
-                    return oldItem.key.contentEquals(newItem.key)
-                }
-            }, sites, sites.indexOf(ApiConfig.get().homeSourceBean))
-            dialog.show()
-        } else {
-            ToastUtils.showLong("暂无可用数据源")
-        }
-    }
-
-    private fun refreshHomeSources() {
-        val intent = Intent(App.getInstance(), MainActivity::class.java)
-        intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        val bundle = Bundle()
-        bundle.putBoolean(IntentKey.CACHE_CONFIG_CHANGED, true)
-        intent.putExtras(bundle)
-        startActivity(intent)
-    }
-
     override fun onDestroy() {
         super.onDestroy()
         ControlManager.get().stopServer()
-    }
-
-    private fun queryHistory() {
-        lifecycleScope.launch {
-            val vodInfoList = withContext(Dispatchers.IO) {
-                val allVodRecord = RoomDataManger.getAllVodRecord(100)
-                val vodInfoList: MutableList<VodInfo?> = ArrayList()
-                for (vodInfo in allVodRecord) {
-                    if (vodInfo.playNote != null && !vodInfo.playNote.isEmpty()) vodInfo.note =
-                        vodInfo.playNote
-                    vodInfoList.add(vodInfo)
-                }
-                vodInfoList
-            }
-
-            // 查询完成后更新UI
-            if (vodInfoList.isNotEmpty() && vodInfoList[0] != null) {
-                XPopup.Builder(context)
-                    .hasShadowBg(false)
-                    .isDestroyOnDismiss(true)
-                    .isCenterHorizontal(true)
-                    .isTouchThrough(true)
-                    .offsetY(ScreenUtils.getAppScreenHeight() - 360)
-                    .asCustom(LastViewedDialog(requireContext(), vodInfoList[0]))
-                    .show()
-                    .delayDismiss(4000)
-            }
-        }
     }
 }

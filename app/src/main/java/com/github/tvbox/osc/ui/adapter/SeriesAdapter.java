@@ -1,13 +1,10 @@
 package com.github.tvbox.osc.ui.adapter;
 
-import android.graphics.Color;
+import android.graphics.Typeface;
+import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
-
-import com.blankj.utilcode.util.ConvertUtils;
 import com.chad.library.adapter.base.BaseQuickAdapter;
 import com.chad.library.adapter.base.BaseViewHolder;
 import com.github.tvbox.osc.R;
@@ -17,12 +14,11 @@ import java.util.ArrayList;
 import java.util.HashSet;
 
 /**
- * @author pj567
- * @date :2020/12/22
- * @description:
+ * 暗黑影院等宽网格选集适配器（全屏右侧抽屉 / 竖屏全部选集共用）
  */
 public class SeriesAdapter extends BaseQuickAdapter<VodInfo.VodSeries, BaseViewHolder> {
     private boolean isGird;
+    private int spanCount = 2;
     /** 已离线缓存的集数地址(原始url),用于显示角标 */
     private HashSet<String> cachedUrls = new HashSet<>();
 
@@ -33,16 +29,26 @@ public class SeriesAdapter extends BaseQuickAdapter<VodInfo.VodSeries, BaseViewH
 
     @Override
     protected void convert(BaseViewHolder helper, VodInfo.VodSeries item) {
+        ViewGroup.LayoutParams lp = helper.itemView.getLayoutParams();
+        if (lp != null && lp.width != ViewGroup.LayoutParams.MATCH_PARENT) {
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+            helper.itemView.setLayoutParams(lp);
+        }
+
         TextView tvSeries = helper.getView(R.id.tvSeries);
         tvSeries.setSelected(item.selected);
-        boolean cached = item.url != null && cachedUrls.contains(item.url);
-        tvSeries.setText(cached ? "✓ " + item.name : item.name);
+        tvSeries.setTypeface(null, item.selected ? Typeface.BOLD : Typeface.NORMAL);
+        tvSeries.setGravity(spanCount <= 2 ? (Gravity.START | Gravity.CENTER_VERTICAL) : Gravity.CENTER);
 
-        if (!isGird){// 详情页横向展示时固定宽度(设在 item 根上,FilterChip 保持内容宽并在格内居中)
-            ViewGroup.LayoutParams layoutParams = helper.itemView.getLayoutParams();
-            layoutParams.width = ConvertUtils.dp2px(120);
-            helper.itemView.setLayoutParams(layoutParams);
+        boolean cached = item.url != null && cachedUrls.contains(item.url);
+        StringBuilder label = new StringBuilder();
+        if (item.selected) {
+            label.append("▶ ");
+        } else if (cached) {
+            label.append("✓ ");
         }
+        label.append(item.name == null ? "" : item.name);
+        tvSeries.setText(label.toString());
     }
 
     public void setCachedUrls(HashSet<String> urls) {
@@ -53,4 +59,7 @@ public class SeriesAdapter extends BaseQuickAdapter<VodInfo.VodSeries, BaseViewH
         isGird = gird;
     }
 
+    public void setSpanCount(int spanCount) {
+        this.spanCount = Math.max(2, spanCount);
+    }
 }

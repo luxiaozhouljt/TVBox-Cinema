@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 进度条轨道(按 M3 Slider 形制):4dp 高全圆角轨道,active=白,inactive=白26%,缓冲 secondary=白50% -->
+<!-- 暗黑影院进度条轨道：影院琥珀金 #E5A93B 进度 + 半透明缓冲 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape>
             <corners android:radius="2dp" />
-            <solid android:color="#42FFFFFF" />
+            <solid android:color="#38FFFFFF" />
         </shape>
     </item>
     <item android:id="@android:id/secondaryProgress">
         <clip>
             <shape>
                 <corners android:radius="2dp" />
-                <solid android:color="#80FFFFFF" />
+                <solid android:color="#78FFFFFF" />
             </shape>
         </clip>
     </item>
@@ -19,7 +19,7 @@
         <clip>
             <shape>
                 <corners android:radius="2dp" />
-                <solid android:color="#FFFFFF" />
+                <solid android:color="#E5A93B" />
             </shape>
         </clip>
     </item>

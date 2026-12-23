@@ -62,9 +62,9 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:tag="vod_video_size"
-                    android:textColor="#CCFFFFFF"
+                    android:textColor="#F3C567"
                     android:textSize="12sp"
-                    tools:text="1024 x 768" />
+                    tools:text="1080P · 1920x1080" />
 
             </LinearLayout>
         </LinearLayout>
@@ -286,6 +286,39 @@
                 tools:visibility="visible"/>
 
             <TextView
+                android:id="@+id/btn_scale_quick"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_player_pill_gold"
+                android:gravity="center"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="5dp"
+                android:textColor="#F3C567"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                tools:visibility="visible"
+                android:text="正常适配"
+                android:layout_marginStart="4dp"
+                />
+
+            <TextView
+                android:id="@+id/btn_quality_quick"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_player_pill"
+                android:gravity="center"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="5dp"
+                android:textColor="@color/white"
+                android:textSize="12sp"
+                android:visibility="gone"
+                tools:visibility="visible"
+                android:text="清晰度"
+                android:layout_marginStart="4dp"
+                />
+
+            <TextView
                 android:id="@+id/choose_series"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -294,7 +327,7 @@
                 android:paddingHorizontal="14dp"
                 android:paddingVertical="5dp"
                 android:textColor="@color/white"
-                android:textSize="13sp"
+                android:textSize="12sp"
                 android:visibility="gone"
                 tools:visibility="visible"
                 android:text="选集"
@@ -359,7 +392,7 @@
                         android:focusable="true"
                         android:paddingHorizontal="10dp"
                         android:paddingVertical="4dp"
-                        android:text="16:9"
+                        android:text="正常适配"
                         android:textColor="@color/white"
                         />
 
@@ -580,7 +613,7 @@
         android:saveEnabled="false"
         android:tag="vod_control_loading"
         android:visibility="gone"
-        app:indicatorColor="@color/white"
+        app:indicatorColor="#E5A93B"
         app:indicatorSize="48dp"
         app:trackCornerRadius="2dp"
         app:trackThickness="3dp"
@@ -598,6 +631,7 @@
         android:paddingHorizontal="14dp"
         android:paddingVertical="6dp"
         android:tag="play_load_net_speed"
+        android:visibility="gone"
         tools:text="10kb/s"
         android:textColor="@color/white"
         android:textSize="12sp"
@@ -632,7 +666,8 @@
             android:id="@+id/tv_speed"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="@color/white"
-            android:text="2.0"/>
+            android:textColor="#F3C567"
+            android:textStyle="bold"
+            android:text="2.0x"/>
     </LinearLayout>
 </FrameLayout>

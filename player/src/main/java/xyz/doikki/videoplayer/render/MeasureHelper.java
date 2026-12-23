@@ -44,45 +44,25 @@ public class MeasureHelper {
             return new int[]{width, height};
         }
 
-        //如果设置了比例
-        switch (mCurrentScreenScale) {
-            case VideoView.SCREEN_SCALE_DEFAULT:
-            default:
-                if (mVideoWidth * height < width * mVideoHeight) {
-                    width = height * mVideoWidth / mVideoHeight;
-                } else if (mVideoWidth * height > width * mVideoHeight) {
-                    height = width * mVideoHeight / mVideoWidth;
-                }
-                break;
-            case VideoView.SCREEN_SCALE_ORIGINAL:
-                width = mVideoWidth;
-                height = mVideoHeight;
-                break;
-            case VideoView.SCREEN_SCALE_16_9:
-                if (height > width / 16 * 9) {
-                    height = width / 16 * 9;
-                } else {
-                    width = height / 9 * 16;
-                }
-                break;
-            case VideoView.SCREEN_SCALE_4_3:
-                if (height > width / 4 * 3) {
-                    height = width / 4 * 3;
-                } else {
-                    width = height / 3 * 4;
-                }
-                break;
-            case VideoView.SCREEN_SCALE_MATCH_PARENT:
-                width = widthMeasureSpec;
-                height = heightMeasureSpec;
-                break;
-            case VideoView.SCREEN_SCALE_CENTER_CROP:
-                if (mVideoWidth * height > width * mVideoHeight) {
-                    width = height * mVideoWidth / mVideoHeight;
-                } else {
-                    height = width * mVideoHeight / mVideoWidth;
-                }
-                break;
+        // 仅保留两种等比画面模式，禁止任何非等比拉伸变形：
+        // 1) SCREEN_SCALE_DEFAULT: 正常适配（保持原比例完整显示）
+        // 2) SCREEN_SCALE_CENTER_CROP: 铺满全屏（等比缩放铺满视口）
+        long vw = mVideoWidth;
+        long vh = mVideoHeight;
+        long w = width;
+        long h = height;
+        if (mCurrentScreenScale == VideoView.SCREEN_SCALE_CENTER_CROP) {
+            if (vw * h > w * vh) {
+                width = (int) (h * vw / vh);
+            } else if (vw * h < w * vh) {
+                height = (int) (w * vh / vw);
+            }
+        } else {
+            if (vw * h < w * vh) {
+                width = (int) (h * vw / vh);
+            } else if (vw * h > w * vh) {
+                height = (int) (w * vh / vw);
+            }
         }
         return new int[]{width, height};
     }

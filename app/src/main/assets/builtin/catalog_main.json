@@ -1,0 +1,233 @@
+{
+  "class": [
+    { "type_id": "1", "type_name": "电影" },
+    { "type_id": "2", "type_name": "电视剧" },
+    { "type_id": "3", "type_name": "综艺" },
+    { "type_id": "4", "type_name": "动漫" }
+  ],
+  "filters": {
+    "1": [
+      {
+        "key": "class",
+        "name": "类型",
+        "value": [
+          { "n": "全部", "v": "" },
+          { "n": "科幻", "v": "科幻" },
+          { "n": "纪录", "v": "纪录" },
+          { "n": "演示", "v": "演示" }
+        ]
+      },
+      {
+        "key": "format",
+        "name": "格式",
+        "value": [
+          { "n": "全部", "v": "" },
+          { "n": "HLS", "v": "HLS" },
+          { "n": "DASH", "v": "DASH" }
+        ]
+      },
+      {
+        "key": "quality",
+        "name": "清晰度",
+        "value": [
+          { "n": "全部", "v": "" },
+          { "n": "4K", "v": "4K" },
+          { "n": "1080P", "v": "1080P" },
+          { "n": "750P", "v": "750P" }
+        ]
+      }
+    ],
+    "2": [
+      {
+        "key": "format",
+        "name": "格式",
+        "value": [
+          { "n": "全部", "v": "" },
+          { "n": "HLS", "v": "HLS" },
+          { "n": "DASH", "v": "DASH" },
+          { "n": "MP4", "v": "MP4" }
+        ]
+      }
+    ],
+    "3": [
+      {
+        "key": "format",
+        "name": "格式",
+        "value": [
+          { "n": "全部", "v": "" },
+          { "n": "HLS", "v": "HLS" },
+          { "n": "DASH", "v": "DASH" },
+          { "n": "MP4", "v": "MP4" }
+        ]
+      }
+    ],
+    "4": [
+      {
+        "key": "class",
+        "name": "类型",
+        "value": [
+          { "n": "全部", "v": "" },
+          { "n": "喜剧", "v": "喜剧" },
+          { "n": "奇幻", "v": "奇幻" },
+          { "n": "科幻", "v": "科幻" }
+        ]
+      },
+      {
+        "key": "format",
+        "name": "格式",
+        "value": [
+          { "n": "全部", "v": "" },
+          { "n": "HLS", "v": "HLS" },
+          { "n": "DASH", "v": "DASH" },
+          { "n": "MP4", "v": "MP4" }
+        ]
+      }
+    ]
+  },
+  "list": [
+    {
+      "vod_id": "tos_movie",
+      "type_id": "1",
+      "type_name": "电影 / 科幻",
+      "vod_name": "钢铁之泪 Tears of Steel",
+      "vod_pic": "file:///android_asset/builtin/posters/tears_of_steel.png",
+      "vod_remarks": "最高4K · 多线路",
+      "vod_year": "2012",
+      "vod_area": "荷兰",
+      "vod_director": "Ian Hubert",
+      "vod_actor": "Derek de Lint / Sergio Hasselbaink",
+      "vod_content": "Blender 开源科幻实拍电影（CC-BY 3.0）。在未来的阿姆斯特丹，一群科学家与战士联手试图阻止失控机械体摧毁城市。提供 3840x2160 DASH 与 1680x750 宽银幕 HLS/DASH 多线路。",
+      "formats": "DASH HLS",
+      "qualities": "4K 750P",
+      "search_tags": "blender sci-fi movie 科幻电影 宽银幕",
+      "vod_play_from": "DASH 4K 超清$$$HLS 多码率(最高750P)$$$DASH 备用(最高750P)",
+      "vod_play_url": "4K正片(3840x2160)$https://dash.akamaized.net/dash264/TestCasesUHD/2b/11/MultiRate.mpd$$$自适应宽屏(最高1680x750)$https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8$$$自适应宽屏(最高1680x750)$https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.mpd"
+    },
+    {
+      "vod_id": "bbb_anime",
+      "type_id": "4",
+      "type_name": "动漫 / 喜剧",
+      "vod_name": "大雄兔 Big Buck Bunny",
+      "vod_pic": "file:///android_asset/builtin/posters/big_buck_bunny.png",
+      "vod_remarks": "最高4K · 多线路",
+      "vod_year": "2008",
+      "vod_area": "荷兰",
+      "vod_director": "Sacha Goedegebure",
+      "vod_actor": "Blender Foundation",
+      "vod_content": "Blender 基金会出品的经典开源 3D 动画电影（CC-BY 3.0）。讲述温柔的大兔子面对三只调皮啮齿动物捉弄后巧妙反击的故事。提供 4K DASH、1080P HLS 多码率及 480P MP4 直链。",
+      "formats": "DASH HLS MP4",
+      "qualities": "4K 1080P 720P 480P",
+      "search_tags": "blender animation cartoon 动画 兔子",
+      "vod_play_from": "HLS 多码率(最高1080P)$$$DASH 多码率(最高4K)$$$MP4 直链(480P)",
+      "vod_play_url": "正片(最高1080P)$https://customer-m033z5x00ks6nunl.cloudflarestream.com/b236bde30eb07b9d01318940e5fc3eda/manifest/video.m3u8$$$正片(最高4K)$https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd$$$完整正片(853x480)$https://media.w3.org/2010/05/bunny/movie.mp4#预告片(853x480)$https://media.w3.org/2010/05/bunny/trailer.mp4"
+    },
+    {
+      "vod_id": "sintel_anime",
+      "type_id": "4",
+      "type_name": "动漫 / 奇幻",
+      "vod_name": "辛特尔 Sintel",
+      "vod_pic": "file:///android_asset/builtin/posters/sintel.png",
+      "vod_remarks": "1080P预告 / 368P正片",
+      "vod_year": "2010",
+      "vod_area": "荷兰",
+      "vod_director": "Colin Levy",
+      "vod_actor": "Halina Reijn / Thom Hoffman",
+      "vod_content": "Blender 开源奇幻 3D 动画短片（CC-BY 3.0）。孤独女孩辛特尔踏上艰难旅程，只为寻找曾经救下并相伴成长的小龙 Scales。含 1080P/480P MP4 预告及 848x368 宽屏正片 DASH 线路。",
+      "formats": "MP4 DASH",
+      "qualities": "1080P 480P 368P",
+      "search_tags": "blender fantasy dragon 奇幻 动画 龙",
+      "vod_play_from": "MP4 高清直链$$$DASH 宽屏正片",
+      "vod_play_url": "1080P高清预告(1920x1080)$https://media.w3.org/2010/05/sintel/trailer_hd.mp4#480P标清预告(854x480)$https://media.w3.org/2010/05/sintel/trailer.mp4$$$宽屏正片(848x368)$https://dash.akamaized.net/digitalprimates/fraunhofer/480p_video/heaac_2_0_with_video/Sintel/sintel_480p_heaac2_0.mpd"
+    },
+    {
+      "vod_id": "ed_anime",
+      "type_id": "4",
+      "type_name": "动漫 / 科幻",
+      "vod_name": "大象之梦 Elephants Dream",
+      "vod_pic": "file:///android_asset/builtin/posters/elephants_dream.png",
+      "vod_remarks": "480P · 多音轨字幕",
+      "vod_year": "2006",
+      "vod_area": "荷兰",
+      "vod_director": "Bassam Kurdali",
+      "vod_actor": "Tygo Gernandt / Cas Jansen",
+      "vod_content": "世界首部完全使用开源软件制作的 3D 动画电影（CC-BY 2.5），讲述两人在超现实机械世界中的探索之旅。流媒体分辨率为 848x480。",
+      "formats": "DASH",
+      "qualities": "480P",
+      "search_tags": "blender open movie 科幻 动画",
+      "vod_play_from": "DASH 480P 线路",
+      "vod_play_url": "正片(848x480)$https://dash.akamaized.net/akamai/test/caption_test/ElephantsDream/elephants_dream_480p_heaac5_1.mpd"
+    },
+    {
+      "vod_id": "envivio_doc",
+      "type_id": "1",
+      "type_name": "电影 / 纪录",
+      "vod_name": "极限与自然纪实集",
+      "vod_pic": "file:///android_asset/builtin/posters/envivio_doc.png",
+      "vod_remarks": "最高1080P · 多码率",
+      "vod_year": "2015",
+      "vod_area": "欧美",
+      "vod_director": "DASH-IF",
+      "vod_actor": "公开纪实素材",
+      "vod_content": "DASH-IF 公开多码率实拍纪实短片，提供 320x180 至 1920x1080 共 7 档自适应清晰度。",
+      "formats": "DASH",
+      "qualities": "1080P 720P 576P 360P",
+      "search_tags": "documentary dash 1080p 纪实 高清",
+      "vod_play_from": "DASH 多码率(最高1080P)$$$DASH 双编码(1080P)",
+      "vod_play_url": "纪实主片(最高1920x1080)$https://dash.akamaized.net/envivio/EnvivioDash3/manifest.mpd$$$双编码高清流(1920x1080)$https://dash.akamaized.net/dash264/TestCasesIOP33/adapatationSetSwitching/5/manifest.mpd"
+    },
+    {
+      "vod_id": "apple_4k_demo",
+      "type_id": "1",
+      "type_name": "电影 / 演示",
+      "vod_name": "超高清光影演示片",
+      "vod_pic": "file:///android_asset/builtin/posters/apple_4k.png",
+      "vod_remarks": "最高4K · 多音轨",
+      "vod_year": "2020",
+      "vod_area": "美国",
+      "vod_director": "Apple Streaming Samples",
+      "vod_actor": "公开标准流",
+      "vod_content": "Apple 公开标准 HLS 多码率演示片，涵盖 480x270 至 3840x2160（4K）与 1080P 标准线路，支持多清晰度识别、多音轨与字幕切换。",
+      "formats": "HLS",
+      "qualities": "4K 1440P 1080P 720P",
+      "search_tags": "apple hls 4k uhd 演示 高清",
+      "vod_play_from": "HLS 4K 多码率$$$HLS 1080P 兼容线路",
+      "vod_play_url": "4K多码率(最高3840x2160)$https://devstreaming-cdn.apple.com/videos/streaming/examples/adv_dv_atmos/main.m3u8$$$1080P标准流(最高1920x1080)$https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"
+    },
+    {
+      "vod_id": "blender_series",
+      "type_id": "2",
+      "type_name": "电视剧 / 开源剧集精选",
+      "vod_name": "开源影院精选剧集",
+      "vod_pic": "file:///android_asset/builtin/posters/open_series.png",
+      "vod_remarks": "全4集 · 多线路",
+      "vod_year": "2024",
+      "vod_area": "欧美",
+      "vod_director": "Blender Open Movies",
+      "vod_actor": "公开许可合集",
+      "vod_content": "收录四部 Blender 开源影视作品（大雄兔、钢铁之泪、辛特尔、大象之梦），提供 HLS、DASH 与 MP4 多线路播放。",
+      "formats": "HLS DASH MP4",
+      "qualities": "4K 1080P 750P 480P",
+      "search_tags": "series 剧集 合集 blender 连播",
+      "vod_play_from": "主线路(HLS/DASH自适应)$$$备用线路(DASH高清)$$$直链线路(MP4)",
+      "vod_play_url": "第1集 大雄兔(最高1080P)$https://customer-m033z5x00ks6nunl.cloudflarestream.com/b236bde30eb07b9d01318940e5fc3eda/manifest/video.m3u8#第2集 钢铁之泪(最高750P)$https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8#第3集 辛特尔预告(1080P)$https://media.w3.org/2010/05/sintel/trailer_hd.mp4#第4集 大象之梦(480P)$https://dash.akamaized.net/akamai/test/caption_test/ElephantsDream/elephants_dream_480p_heaac5_1.mpd$$$第1集 大雄兔(最高4K)$https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd#第2集 钢铁之泪(最高4K)$https://dash.akamaized.net/dash264/TestCasesUHD/2b/11/MultiRate.mpd#第3集 辛特尔正片(368P)$https://dash.akamaized.net/digitalprimates/fraunhofer/480p_video/heaac_2_0_with_video/Sintel/sintel_480p_heaac2_0.mpd#第4集 纪实短片(最高1080P)$https://dash.akamaized.net/envivio/EnvivioDash3/manifest.mpd$$$第1集 大雄兔正片(480P)$https://media.w3.org/2010/05/bunny/movie.mp4#第2集 大雄兔预告(480P)$https://media.w3.org/2010/05/bunny/trailer.mp4#第3集 辛特尔高清预告(1080P)$https://media.w3.org/2010/05/sintel/trailer_hd.mp4#第4集 辛特尔标清预告(480P)$https://media.w3.org/2010/05/sintel/trailer.mp4"
+    },
+    {
+      "vod_id": "nature_variety",
+      "type_id": "3",
+      "type_name": "综艺 / 自然与影音集",
+      "vod_name": "自然实拍与影音合集",
+      "vod_pic": "file:///android_asset/builtin/posters/nature_variety.png",
+      "vod_remarks": "全3期 · 540P~1080P",
+      "vod_year": "2024",
+      "vod_area": "欧美",
+      "vod_director": "MDN / Apple / DASH-IF",
+      "vod_actor": "公开标准流",
+      "vod_content": "收录公开 CC0 自然延时摄影与标准影音节目，包含 540P 与 1080P 多线路。",
+      "formats": "MP4 HLS DASH",
+      "qualities": "1080P 540P",
+      "search_tags": "variety nature flower 综艺 自然 短片",
+      "vod_play_from": "综合线路(MP4/HLS/DASH)$$$HLS 备用线路",
+      "vod_play_url": "第1期 花卉绽放延时(960x540)$https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4#第2期 多音轨字幕节目(最高1080P)$https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8#第3期 高清自适应节目(1080P)$https://dash.akamaized.net/dash264/TestCasesIOP33/adapatationSetSwitching/5/manifest.mpd$$$第1期 TS流(最高1080P)$https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8#第2期 16比9多码率(最高1080P)$https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8"
+    }
+  ]
+}

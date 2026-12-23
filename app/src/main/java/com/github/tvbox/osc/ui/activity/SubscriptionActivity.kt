@@ -2,186 +2,189 @@ package com.github.tvbox.osc.ui.activity
 
 import android.content.Intent
 import android.text.TextUtils
-import android.view.View
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import com.blankj.utilcode.util.ClipboardUtils
-import com.blankj.utilcode.util.LogUtils
 import com.blankj.utilcode.util.ToastUtils
-import com.chad.library.adapter.base.BaseQuickAdapter
 import com.github.tvbox.osc.R
 import com.github.tvbox.osc.base.BaseVbActivity
 import com.github.tvbox.osc.bean.Source
 import com.github.tvbox.osc.bean.Subscription
+import com.github.tvbox.osc.constant.IntentKey
 import com.github.tvbox.osc.databinding.ActivitySubscriptionBinding
-import com.github.tvbox.osc.ui.adapter.SubscriptionAdapter
+import com.github.tvbox.osc.ui.cinema.screens.SubscriptionCinemaScreen
+import com.github.tvbox.osc.ui.cinema.theme.CinemaTheme
 import com.github.tvbox.osc.ui.dialog.ChooseSourceDialog
 import com.github.tvbox.osc.ui.dialog.SubsTipDialog
 import com.github.tvbox.osc.ui.dialog.SubsciptionDialog
 import com.github.tvbox.osc.ui.dialog.SubsciptionDialog.OnSubsciptionListener
 import com.github.tvbox.osc.util.HawkConfig
-import com.github.tvbox.osc.util.Utils
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.hjq.permissions.OnPermissionCallback
 import com.hjq.permissions.Permission
 import com.hjq.permissions.XXPermissions
 import com.lxj.xpopup.XPopup
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.lzy.okgo.OkGo
 import com.lzy.okgo.callback.AbsCallback
 import com.lzy.okgo.model.Response
 import com.obsez.android.lib.filechooser.ChooserDialog
 import com.orhanobut.hawk.Hawk
-import java.util.function.Consumer
 
 class SubscriptionActivity : BaseVbActivity<ActivitySubscriptionBinding>() {
 
     private var mBeforeUrl = Hawk.get(HawkConfig.API_URL, "")
     private var mSelectedUrl = ""
     private var mSubscriptions: MutableList<Subscription> = Hawk.get(HawkConfig.SUBSCRIPTIONS, ArrayList())
-    private var mSubscriptionAdapter = SubscriptionAdapter()
     private val mSources: MutableList<Source> = ArrayList()
+    private val subsState = mutableStateOf<List<Subscription>>(emptyList())
 
     override fun init() {
-
-        mBinding.rv.setAdapter(mSubscriptionAdapter)
-        mSubscriptions.forEach(Consumer { item: Subscription ->
+        mSubscriptions.forEach { item ->
             if (item.isChecked) {
                 mSelectedUrl = item.url
             }
-        })
-
-        mSubscriptionAdapter.setNewData(mSubscriptions)
-        mBinding.ivUseTip.setOnClickListener {
-            XPopup.Builder(this)
-                .asCustom(SubsTipDialog(this))
-                .show()
         }
+        publishSubs(sort = true)
 
-        mBinding.rightView.setOnClickListener {//添加订阅
-            XPopup.Builder(this)
-                .autoFocusEditText(false)
-                .asCustom(
-                    SubsciptionDialog(
-                        this,
-                        "订阅: " + (mSubscriptions.size + 1),
-                        object : OnSubsciptionListener {
-                            override fun onConfirm(
-                                name: String,
-                                url: String,
-                                checked: Boolean
-                            ) { //只有addSub2List用到,看注释,单线路才生效,其余方法仅作为参数继续传递
-                                for (item in mSubscriptions) {
-                                    if (item.url == url) {
-                                        ToastUtils.showLong("订阅地址与" + item.name + "相同")
-                                        return
-                                    }
-                                }
-                                addSubscription(name, url, checked)
-                            }
-
-                            override fun chooseLocal(checked: Boolean) { //本地导入
-                                if (!XXPermissions.isGranted(
-                                        mContext,
-                                        Permission.MANAGE_EXTERNAL_STORAGE
-                                    )
-                                ) {
-                                    showPermissionTipPopup(checked)
-                                } else {
-                                    pickFile(checked)
-                                }
-                            }
-                        })
-                ).show()
-        }
-
-        mSubscriptionAdapter.setOnItemChildClickListener { _: BaseQuickAdapter<*, *>?, view: View, position: Int ->
-            LogUtils.d("删除订阅")
-            if (view.id == R.id.iv_del) {
-                if (mSubscriptions.get(position).isChecked) {
-                    ToastUtils.showShort("不能删除当前使用的订阅")
-                    return@setOnItemChildClickListener
-                }
-                MaterialAlertDialogBuilder(this@SubscriptionActivity)
-                    .setTitle("删除订阅")
-                    .setMessage("确定删除订阅吗？")
-                    .setNegativeButton("取消", null)
-                    .setPositiveButton("确定") { _, _ ->
-                        mSubscriptions.removeAt(position)
-                        //删除/选择只刷新,不触发重新排序
-                        mSubscriptionAdapter.notifyDataSetChanged()
-                    }
-.show()
+        mBinding.composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        mBinding.composeView.setContent {
+            CinemaTheme {
+                SubscriptionCinemaScreen(
+                    subscriptions = subsState.value,
+                    onBack = { finish() },
+                    onShowTip = {
+                        XPopup.Builder(this)
+                            .asCustom(SubsTipDialog(this))
+                            .show()
+                    },
+                    onAdd = { openAddDialog() },
+                    onSelect = { pos -> selectSubscription(pos) },
+                    onTogglePin = { pos -> togglePin(pos) },
+                    onRename = { pos -> renameSubscription(pos) },
+                    onCopy = { pos ->
+                        ClipboardUtils.copyText(mSubscriptions[pos].url)
+                        ToastUtils.showShort("已复制订阅地址")
+                    },
+                    onDelete = { pos -> deleteSubscription(pos) }
+                )
             }
         }
+    }
 
-        mSubscriptionAdapter.setOnItemClickListener { _: BaseQuickAdapter<*, *>?, _: View?, position: Int ->  //选择订阅
-            for (i in mSubscriptions.indices) {
-                val subscription = mSubscriptions[i]
-                if (i == position) {
-                    subscription.setChecked(true)
-                    mSelectedUrl = subscription.url
-                } else {
-                    subscription.setChecked(false)
-                }
-            }
-            //删除/选择只刷新,不触发重新排序
-            mSubscriptionAdapter.notifyDataSetChanged()
+    private fun publishSubs(sort: Boolean = false) {
+        if (sort) {
+            mSubscriptions.sortWith(compareByDescending<Subscription> { it.isTop }.thenByDescending { it.isChecked })
         }
+        // 新建列表触发 Compose 重组
+        subsState.value = mSubscriptions.map { sub ->
+            Subscription(sub.name, sub.url).apply {
+                isChecked = sub.isChecked
+                isTop = sub.isTop
+            }
+        }
+    }
 
-        mSubscriptionAdapter.onItemLongClickListener =
-            BaseQuickAdapter.OnItemLongClickListener { adapter: BaseQuickAdapter<*, *>?, view: View, position: Int ->
-                val item = mSubscriptions[position]
-                XPopup.Builder(this)
-                    .atView(view.findViewById(R.id.tv_name))
-                    .hasShadowBg(false)
-                    .asAttachList(
-                        arrayOf(
-                            if (item.isTop) "取消置顶" else "置顶",
-                            "重命名",
-                            "复制地址"
-                        ), null
-                    ) { index: Int, _: String? ->
-                        when (index) {
-                            0 -> {
-                                item.isTop = !item.isTop
-                                mSubscriptions[position] = item
-                                mSubscriptionAdapter.setNewData(mSubscriptions)
+    private fun openAddDialog() {
+        XPopup.Builder(this)
+            .autoFocusEditText(false)
+            .asCustom(
+                SubsciptionDialog(
+                    this,
+                    "订阅: " + (mSubscriptions.size + 1),
+                    object : OnSubsciptionListener {
+                        override fun onConfirm(name: String, url: String, checked: Boolean) {
+                            for (item in mSubscriptions) {
+                                if (item.url == url) {
+                                    ToastUtils.showLong("订阅地址与" + item.name + "相同")
+                                    return
+                                }
                             }
-                            1 -> {
-                                XPopup.Builder(this)
-                                    .asInputConfirm(
-                                        "更改为",
-                                        "",
-                                        item.name,
-                                        "新的订阅名",
-                                        { text ->
-                                            if (!TextUtils.isEmpty(text)) {
-                                                if (text.trim { it <= ' ' }.length > 8) {
-                                                    ToastUtils.showShort("不要过长,不方便记忆")
-                                                } else {
-                                                    item.name = text.trim { it <= ' ' }
-                                                    mSubscriptionAdapter.notifyItemChanged(position)
-                                                }
-                                            }
-                                        },
-                                        null,
-                                        R.layout.dialog_input
-                                    ).show()
-                            }
-                            2 -> {
-                                ClipboardUtils.copyText(mSubscriptions.get(position).url)
-                                ToastUtils.showLong("已复制")
+                            addSubscription(name, url, checked)
+                        }
+
+                        override fun chooseLocal(checked: Boolean) {
+                            if (!XXPermissions.isGranted(mContext, Permission.MANAGE_EXTERNAL_STORAGE)) {
+                                showPermissionTipPopup(checked)
+                            } else {
+                                pickFile(checked)
                             }
                         }
-                    }.show()
-                true
+                    }
+                )
+            ).show()
+    }
+
+    private fun selectSubscription(position: Int) {
+        if (position !in mSubscriptions.indices) return
+        for (i in mSubscriptions.indices) {
+            val subscription = mSubscriptions[i]
+            if (i == position) {
+                subscription.setChecked(true)
+                mSelectedUrl = subscription.url
+            } else {
+                subscription.setChecked(false)
             }
+        }
+        publishSubs(sort = false)
+    }
+
+    private fun togglePin(position: Int) {
+        if (position !in mSubscriptions.indices) return
+        val item = mSubscriptions[position]
+        item.isTop = !item.isTop
+        publishSubs(sort = true)
+    }
+
+    private fun renameSubscription(position: Int) {
+        if (position !in mSubscriptions.indices) return
+        val item = mSubscriptions[position]
+        XPopup.Builder(this)
+            .asInputConfirm(
+                "重命名订阅",
+                "",
+                item.name,
+                "新的订阅名",
+                { text ->
+                    if (!TextUtils.isEmpty(text)) {
+                        val trimmed = text.trim()
+                        if (trimmed.length > 12) {
+                            ToastUtils.showShort("名称过长，请控制在 12 字以内")
+                        } else {
+                            item.name = trimmed
+                            publishSubs(sort = false)
+                        }
+                    }
+                },
+                null,
+                R.layout.dialog_input
+            ).show()
+    }
+
+    private fun deleteSubscription(position: Int) {
+        if (position !in mSubscriptions.indices) return
+        if (mSubscriptions[position].isChecked) {
+            ToastUtils.showShort("不能删除当前使用的订阅")
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("删除订阅")
+            .setMessage("确定删除「${mSubscriptions[position].name}」吗？")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确定") { _, _ ->
+                mSubscriptions.removeAt(position)
+                publishSubs(sort = false)
+            }
+            .show()
     }
 
     private fun showPermissionTipPopup(checked: Boolean) {
-        MaterialAlertDialogBuilder(this@SubscriptionActivity)
+        MaterialAlertDialogBuilder(this)
             .setTitle("提示")
-            .setMessage("这将访问您设备文件的读取权限")
+            .setMessage("本地导入需要读取设备文件权限")
             .setNegativeButton("取消", null)
             .setPositiveButton("确定") { _, _ ->
                 XXPermissions.with(this)
@@ -198,14 +201,9 @@ class SubscriptionActivity : BaseVbActivity<ActivitySubscriptionBinding>() {
                         override fun onDenied(permissions: List<String>, never: Boolean) {
                             if (never) {
                                 ToastUtils.showLong("读写文件权限被永久拒绝，请手动授权")
-                                // 如果是被永久拒绝就跳转到应用权限系统设置页面
-                                XXPermissions.startPermissionActivity(
-                                    this@SubscriptionActivity,
-                                    permissions
-                                )
+                                XXPermissions.startPermissionActivity(this@SubscriptionActivity, permissions)
                             } else {
                                 ToastUtils.showShort("获取权限失败")
-                                showPermissionTipPopup(checked)
                             }
                         }
                     })
@@ -213,22 +211,16 @@ class SubscriptionActivity : BaseVbActivity<ActivitySubscriptionBinding>() {
             .show()
     }
 
-    /**
-     *
-     * @param checked 与showPermissionTipPopup一样,只记录并传递选中状态
-     */
     private fun pickFile(checked: Boolean) {
-        ChooserDialog(this@SubscriptionActivity, R.style.FileChooser)
+        ChooserDialog(this, R.style.FileChooser)
             .withFilter(false, false, "txt", "json")
             .withStartFile(
-                if (TextUtils.isEmpty(Hawk.get("before_selected_path"))) "/storage/emulated/0/Download" else Hawk.get(
-                    "before_selected_path"
-                )
+                if (TextUtils.isEmpty(Hawk.get("before_selected_path"))) "/storage/emulated/0/Download"
+                else Hawk.get("before_selected_path")
             )
             .withChosenListener(ChooserDialog.Result { _, pathFile ->
                 Hawk.put("before_selected_path", pathFile.parent)
-                val clanPath =
-                    pathFile.absolutePath.replace("/storage/emulated/0", "clan://localhost")
+                val clanPath = pathFile.absolutePath.replace("/storage/emulated/0", "clan://localhost")
                 for (item in mSubscriptions) {
                     if (item.url == clanPath) {
                         ToastUtils.showLong("订阅地址与" + item.name + "相同")
@@ -242,9 +234,9 @@ class SubscriptionActivity : BaseVbActivity<ActivitySubscriptionBinding>() {
     }
 
     private fun addSubscription(name: String, url: String, checked: Boolean) {
-        if (url.startsWith("clan://")) {
+        if (url.startsWith("clan://") || url.startsWith("assets://")) {
             addSub2List(name, url, checked)
-            mSubscriptionAdapter.setNewData(mSubscriptions)
+            publishSubs(sort = true)
         } else if (url.startsWith("http")) {
             showLoadingDialog()
             OkGo.get<String>(url)
@@ -254,63 +246,53 @@ class SubscriptionActivity : BaseVbActivity<ActivitySubscriptionBinding>() {
                         dismissLoadingDialog()
                         try {
                             val json = JsonParser.parseString(response.body()).asJsonObject
-                            // 多线路?
                             val urls = json["urls"]
-                            // 多仓?
                             val storeHouse = json["storeHouse"]
-                            if (urls != null && urls.isJsonArray) { // 多线路
-                                if (checked) {
-                                    ToastUtils.showLong("多条线路请主动选择")
-                                }
+                            if (urls != null && urls.isJsonArray) {
+                                if (checked) ToastUtils.showLong("多条线路请主动选择")
                                 val urlList = urls.asJsonArray
                                 if (urlList != null && urlList.size() > 0 && urlList[0].isJsonObject
                                     && urlList[0].asJsonObject.has("url")
                                     && urlList[0].asJsonObject.has("name")
-                                ) { //多线路格式
+                                ) {
                                     for (i in 0 until urlList.size()) {
                                         val obj = urlList[i] as JsonObject
-                                        val name = obj["name"].asString.trim { it <= ' ' }
-                                            .replace("<|>|《|》|-".toRegex(), "")
-                                        val url = obj["url"].asString.trim { it <= ' ' }
-                                        mSubscriptions.add(Subscription(name, url))
+                                        val subName = obj["name"].asString.trim().replace("<|>|《|》|-".toRegex(), "")
+                                        val subUrl = obj["url"].asString.trim()
+                                        mSubscriptions.add(Subscription(subName, subUrl))
                                     }
                                 }
-                            } else if (storeHouse != null && storeHouse.isJsonArray) { // 多仓
+                            } else if (storeHouse != null && storeHouse.isJsonArray) {
                                 val storeHouseList = storeHouse.asJsonArray
                                 if (storeHouseList != null && storeHouseList.size() > 0 && storeHouseList[0].isJsonObject
                                     && storeHouseList[0].asJsonObject.has("sourceName")
                                     && storeHouseList[0].asJsonObject.has("sourceUrl")
-                                ) { //多仓格式
+                                ) {
                                     mSources.clear()
                                     for (i in 0 until storeHouseList.size()) {
                                         val obj = storeHouseList[i] as JsonObject
-                                        val name = obj["sourceName"].asString.trim { it <= ' ' }
-                                            .replace("<|>|《|》|-".toRegex(), "")
-                                        val url = obj["sourceUrl"].asString.trim { it <= ' ' }
-                                        mSources.add(Source(name, url))
+                                        val srcName = obj["sourceName"].asString.trim().replace("<|>|《|》|-".toRegex(), "")
+                                        val srcUrl = obj["sourceUrl"].asString.trim()
+                                        mSources.add(Source(srcName, srcUrl))
                                     }
                                     XPopup.Builder(this@SubscriptionActivity)
                                         .asCustom(
-                                            ChooseSourceDialog(
-                                                this@SubscriptionActivity,
-                                                mSources
-                                            ) { position: Int, _: String? ->
-                                                // 再根据多线路格式获取配置,如果仓内是正常多线路模式,name没用,直接使用线路的命名
+                                            ChooseSourceDialog(this@SubscriptionActivity, mSources) { position: Int, _: String? ->
                                                 addSubscription(
                                                     mSources[position].sourceName,
                                                     mSources[position].sourceUrl,
                                                     checked
                                                 )
-                                            })
-                                        .show()
+                                            }
+                                        ).show()
                                 }
-                            } else { // 单线路/其余
+                            } else {
                                 addSub2List(name, url, checked)
                             }
-                        } catch (th: Throwable) {
+                        } catch (_: Throwable) {
                             addSub2List(name, url, checked)
                         }
-                        mSubscriptionAdapter.setNewData(mSubscriptions)
+                        publishSubs(sort = true)
                     }
 
                     @Throws(Throwable::class)
@@ -329,18 +311,10 @@ class SubscriptionActivity : BaseVbActivity<ActivitySubscriptionBinding>() {
         }
     }
 
-    /**
-     * 仅当选中本地文件和添加的为单线路时,使用此订阅生效。多线路会直接解析全部并添加,多仓会展开并选择,最后也按多线路处理,直接添加
-     * @param name
-     * @param url
-     * @param checkNewest
-     */
     private fun addSub2List(name: String, url: String, checkNewest: Boolean) {
-        if (checkNewest) { //选中最新的,清除以前的选中订阅
+        if (checkNewest) {
             for (subscription in mSubscriptions) {
-                if (subscription.isChecked) {
-                    subscription.setChecked(false)
-                }
+                subscription.setChecked(false)
             }
             mSelectedUrl = url
             mSubscriptions.add(Subscription(name, url).setChecked(true))
@@ -349,18 +323,27 @@ class SubscriptionActivity : BaseVbActivity<ActivitySubscriptionBinding>() {
         }
     }
 
-    override fun onPause() {
-        super.onPause()
-        // 更新缓存
+    private fun persistSubscriptions() {
         Hawk.put(HawkConfig.API_URL, mSelectedUrl)
         Hawk.put<List<Subscription>?>(HawkConfig.SUBSCRIPTIONS, mSubscriptions)
     }
 
+    override fun onPause() {
+        super.onPause()
+        persistSubscriptions()
+    }
+
     override fun finish() {
-        //切换了订阅地址
+        // 必须在跳转 MainActivity 之前落盘，避免 finish() 早于 onPause() 导致首页读到旧订阅地址
+        persistSubscriptions()
         if (!TextUtils.isEmpty(mSelectedUrl) && mBeforeUrl != mSelectedUrl) {
-            val intent = Intent(this, MainActivity::class.java)
-            intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            mBeforeUrl = mSelectedUrl
+            val intent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(MainActivity.EXTRA_TAB, 0)
+                putExtra(MainActivity.EXTRA_RELOAD_HOME, true)
+                putExtra(IntentKey.CACHE_CONFIG_CHANGED, false)
+            }
             startActivity(intent)
             overridePendingTransition(R.anim.fade_in, R.anim.fade_out)
         }

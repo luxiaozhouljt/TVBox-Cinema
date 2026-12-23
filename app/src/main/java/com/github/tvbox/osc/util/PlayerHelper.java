@@ -32,15 +32,15 @@ import xyz.doikki.videoplayer.render.TextureRenderViewFactory;
 
 public class PlayerHelper {
     public static void updateCfg(VideoView videoView, JSONObject playerCfg) {
-        int playerType = Hawk.get(HawkConfig.PLAY_TYPE, 0);
+        int playerType = Hawk.get(HawkConfig.PLAY_TYPE, 2);
         int renderType = Hawk.get(HawkConfig.PLAY_RENDER, 0);
-        String ijkCode = Hawk.get(HawkConfig.IJK_CODEC, "软解码");
-        int scale = Hawk.get(HawkConfig.PLAY_SCALE, 0);
+        String ijkCode = Hawk.get(HawkConfig.IJK_CODEC, "硬解码");
+        int scale = normalizeScaleType(Hawk.get(HawkConfig.PLAY_SCALE, VideoView.SCREEN_SCALE_DEFAULT));
         try {
             playerType = playerCfg.getInt("pl");
             renderType = playerCfg.getInt("pr");
             ijkCode = playerCfg.getString("ijk");
-            scale = playerCfg.getInt("sc");
+            scale = normalizeScaleType(playerCfg.getInt("sc"));
         } catch (JSONException e) {
             e.printStackTrace();
         }
@@ -89,11 +89,11 @@ public class PlayerHelper {
         }
         videoView.setPlayerFactory(playerFactory);
         videoView.setRenderViewFactory(renderViewFactory);
-        videoView.setScreenScaleType(scale);
+        videoView.setScreenScaleType(normalizeScaleType(scale));
     }
 
     public static void updateCfg(VideoView videoView) {
-        int playType = Hawk.get(HawkConfig.PLAY_TYPE, 0);
+        int playType = Hawk.get(HawkConfig.PLAY_TYPE, 2);
         PlayerFactory playerFactory;
         if (playType == 1) {
             playerFactory = new PlayerFactory<IjkMediaPlayer>() {
@@ -261,29 +261,33 @@ public class PlayerHelper {
         }
     }
 
+    public static int normalizeScaleType(int screenScaleType) {
+        return screenScaleType == VideoView.SCREEN_SCALE_CENTER_CROP
+                ? VideoView.SCREEN_SCALE_CENTER_CROP
+                : VideoView.SCREEN_SCALE_DEFAULT;
+    }
+
+    public static int toggleScaleType(int screenScaleType) {
+        return normalizeScaleType(screenScaleType) == VideoView.SCREEN_SCALE_CENTER_CROP
+                ? VideoView.SCREEN_SCALE_DEFAULT
+                : VideoView.SCREEN_SCALE_CENTER_CROP;
+    }
+
     public static String getScaleName(int screenScaleType) {
-        String scaleText = "默认";
-        switch (screenScaleType) {
-            case VideoView.SCREEN_SCALE_DEFAULT:
-                scaleText = "默认";
-                break;
-            case VideoView.SCREEN_SCALE_16_9:
-                scaleText = "16:9";
-                break;
-            case VideoView.SCREEN_SCALE_4_3:
-                scaleText = "4:3";
-                break;
-            case VideoView.SCREEN_SCALE_MATCH_PARENT:
-                scaleText = "填充";
-                break;
-            case VideoView.SCREEN_SCALE_ORIGINAL:
-                scaleText = "原始";
-                break;
-            case VideoView.SCREEN_SCALE_CENTER_CROP:
-                scaleText = "裁剪";
-                break;
-        }
-        return scaleText;
+        return normalizeScaleType(screenScaleType) == VideoView.SCREEN_SCALE_CENTER_CROP
+                ? "铺满全屏"
+                : "正常适配";
+    }
+
+    public static String formatResolutionLabel(int width, int height) {
+        if (width <= 0 || height <= 0) return "";
+        int shortEdge = Math.min(width, height);
+        int longEdge = Math.max(width, height);
+        if (longEdge >= 3840 || shortEdge >= 2160) return "4K";
+        if (longEdge >= 2560 || shortEdge >= 1440) return "1440P";
+        if (longEdge >= 1920 || shortEdge >= 1080) return "1080P";
+        if (longEdge >= 1280 || shortEdge >= 720) return "720P";
+        return shortEdge + "P";
     }
 
     public static String getDisplaySpeed(long speed) {

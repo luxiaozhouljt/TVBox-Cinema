@@ -56,14 +56,21 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         if (mRenderersFactory == null) {
             mRenderersFactory = new DefaultRenderersFactory(mAppContext);
         }
-        mRenderersFactory.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER);
+        // 优先使用系统硬件解码，硬解不支持时自动回退扩展软解（FFmpeg）
+        mRenderersFactory.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
+        mRenderersFactory.setEnableDecoderFallback(true);
         if (mTrackSelector == null) {
             mTrackSelector = new DefaultTrackSelector(mAppContext);
         }
         if (mLoadControl == null) {
             mLoadControl = new DefaultLoadControl();
         }
-        mTrackSelector.setParameters(mTrackSelector.getParameters().buildUpon().setTunnelingEnabled(true));
+        // 可用时优先选择更高清晰度轨道，同时不强制开启 tunneling 避免 TextureView 黑屏
+        mTrackSelector.setParameters(mTrackSelector.getParameters()
+                .buildUpon()
+                .setTunnelingEnabled(false)
+                .setExceedVideoConstraintsIfNecessary(true)
+                .clearVideoSizeConstraints());
         /*mMediaPlayer = new SimpleExoPlayer.Builder(
                 mAppContext,
                 mRenderersFactory,

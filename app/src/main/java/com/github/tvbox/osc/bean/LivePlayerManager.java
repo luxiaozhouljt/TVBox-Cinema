@@ -22,10 +22,10 @@ public class LivePlayerManager {
 
     public void init(VideoView videoView) {
         try {
-            defaultPlayerConfig.put("pl", Hawk.get(HawkConfig.PLAY_TYPE, 0));
-            defaultPlayerConfig.put("ijk", Hawk.get(HawkConfig.IJK_CODEC, "软解码"));
+            defaultPlayerConfig.put("pl", Hawk.get(HawkConfig.PLAY_TYPE, 2));
+            defaultPlayerConfig.put("ijk", Hawk.get(HawkConfig.IJK_CODEC, "硬解码"));
             defaultPlayerConfig.put("pr", Hawk.get(HawkConfig.PLAY_RENDER, 0));
-            defaultPlayerConfig.put("sc", Hawk.get(HawkConfig.PLAY_SCALE, 0));
+            defaultPlayerConfig.put("sc", PlayerHelper.normalizeScaleType(Hawk.get(HawkConfig.PLAY_SCALE, 0)));
         } catch (JSONException e) {
             e.printStackTrace();
         }
@@ -55,7 +55,7 @@ public class LivePlayerManager {
             if (playerConfig.getInt("pl") == currentPlayerConfig.getInt("pl")
                     && playerConfig.getInt("pr") == currentPlayerConfig.getInt("pr")
                     && playerConfig.getString("ijk").equals(currentPlayerConfig.getString("ijk"))) {
-                videoView.setScreenScaleType(playerConfig.getInt("sc"));
+                videoView.setScreenScaleType(PlayerHelper.normalizeScaleType(playerConfig.getInt("sc")));
             } else {
                 PlayerHelper.updateCfg(videoView, playerConfig);
             }
@@ -93,7 +93,7 @@ public class LivePlayerManager {
 
     public int getLivePlayerScale() {
         try {
-            return currentPlayerConfig.getInt("sc");
+            return PlayerHelper.normalizeScaleType(currentPlayerConfig.getInt("sc")) == VideoView.SCREEN_SCALE_CENTER_CROP ? 1 : 0;
         } catch (JSONException e) {
             e.printStackTrace();
         }
@@ -134,12 +134,15 @@ public class LivePlayerManager {
         currentPlayerConfig = playerConfig;
     }
 
-    public void changeLivePlayerScale(@NonNull VideoView videoView, int playerScale, String channelName){
-        videoView.setScreenScaleType(playerScale);
+    public void changeLivePlayerScale(@NonNull VideoView videoView, int playerScaleIndex, String channelName){
+        int actualScale = (playerScaleIndex == 1 || playerScaleIndex == VideoView.SCREEN_SCALE_CENTER_CROP)
+                ? VideoView.SCREEN_SCALE_CENTER_CROP
+                : VideoView.SCREEN_SCALE_DEFAULT;
+        videoView.setScreenScaleType(actualScale);
 
         JSONObject playerConfig = currentPlayerConfig;
         try {
-            playerConfig.put("sc", playerScale);
+            playerConfig.put("sc", actualScale);
         } catch (JSONException e) {
             e.printStackTrace();
         }

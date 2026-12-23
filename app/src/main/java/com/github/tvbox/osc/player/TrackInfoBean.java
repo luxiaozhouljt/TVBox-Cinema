@@ -10,5 +10,8 @@ public class TrackInfoBean {
     public int renderId;
     //分组ID（exo）
     public int trackGroupId;
+    public int width;
+    public int height;
+    public int bitrate;
 
 }

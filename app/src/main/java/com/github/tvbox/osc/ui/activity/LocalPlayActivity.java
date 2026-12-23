@@ -54,6 +54,7 @@ import java.util.Objects;
 
 import xyz.doikki.videoplayer.player.ProgressManager;
 import xyz.doikki.videoplayer.player.VideoView;
+import xyz.doikki.videoplayer.util.CutoutUtil;
 
 public class LocalPlayActivity extends BaseVbActivity<ActivityLocalPlayBinding> {
 
@@ -325,6 +326,7 @@ public class LocalPlayActivity extends BaseVbActivity<ActivityLocalPlayBinding> 
     private void setFullScreen(boolean full) {
         if (mIsFullScreen == full) return;
         mIsFullScreen = full;
+        CutoutUtil.adaptCutoutAboveAndroidP(this, full);
         if (full) {
             mVideoView.startFullScreen();
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
@@ -332,6 +334,7 @@ public class LocalPlayActivity extends BaseVbActivity<ActivityLocalPlayBinding> 
             mVideoView.stopFullScreen();
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         }
+        mController.changedLandscape(full);
         ViewGroup.LayoutParams lp = mBinding.playerContainer.getLayoutParams();
         lp.height = full ? ViewGroup.LayoutParams.MATCH_PARENT : ConvertUtils.dp2px(250);
         mBinding.playerContainer.setLayoutParams(lp);
@@ -343,7 +346,7 @@ public class LocalPlayActivity extends BaseVbActivity<ActivityLocalPlayBinding> 
         mVodPlayerCfg = new JSONObject();
         try {
             if (!mVodPlayerCfg.has("pl")) {
-                mVodPlayerCfg.put("pl", Hawk.get(HawkConfig.PLAY_TYPE, 1));
+                mVodPlayerCfg.put("pl", Hawk.get(HawkConfig.PLAY_TYPE, 2));
             }
             if (!mVodPlayerCfg.has("pr")) {
                 mVodPlayerCfg.put("pr", Hawk.get(HawkConfig.PLAY_RENDER, 0));
@@ -352,7 +355,7 @@ public class LocalPlayActivity extends BaseVbActivity<ActivityLocalPlayBinding> 
                 mVodPlayerCfg.put("ijk", Hawk.get(HawkConfig.IJK_CODEC, "硬解码"));
             }
             if (!mVodPlayerCfg.has("sc")) {
-                mVodPlayerCfg.put("sc", Hawk.get(HawkConfig.PLAY_SCALE, 0));
+                mVodPlayerCfg.put("sc", PlayerHelper.normalizeScaleType(Hawk.get(HawkConfig.PLAY_SCALE, 0)));
             }
             if (!mVodPlayerCfg.has("sp")) {
                 mVodPlayerCfg.put("sp", 1.0f);

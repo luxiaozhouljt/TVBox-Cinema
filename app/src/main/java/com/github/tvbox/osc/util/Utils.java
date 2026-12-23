@@ -25,15 +25,19 @@ public class Utils {
     }
 
     public static int getSeriesSpanCount(List<VodInfo.VodSeries> list) {
-        int spanCount = 4;
+        if (list == null || list.isEmpty()) return 2;
         int total = 0;
-        for (VodInfo.VodSeries item : list) total += item.name.length();
-        int offset = (int) Math.ceil((double) total / list.size());
-        if (offset >= 12) spanCount = 1;
-        else if (offset >= 8) spanCount = 2;
-        else if (offset >= 4) spanCount = 3;
-        else if (offset >= 2) spanCount = 4;
-        return spanCount;
+        int maxLen = 0;
+        for (VodInfo.VodSeries item : list) {
+            int len = (item != null && item.name != null) ? item.name.length() : 0;
+            total += len;
+            if (len > maxLen) maxLen = len;
+        }
+        double avg = (double) total / list.size();
+        // 严禁退化为 1 列竖排，长标题固定 2 列等宽网格，短集名 3/4 列等宽网格
+        if (maxLen >= 7 || avg >= 5.5) return 2;
+        if (avg >= 3.5) return 3;
+        return 4;
     }
 
     public static String stringForTime(long timeMs) {
@@ -96,21 +100,10 @@ public class Utils {
     }
 
     public static boolean isDarkTheme(){
-        int currentNightMode = App.getInstance().getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        return currentNightMode == Configuration.UI_MODE_NIGHT_YES || AppCompatDelegate.getDefaultNightMode()==AppCompatDelegate.MODE_NIGHT_YES;
+        return true;
     }
 
     public static void initTheme(){
-        switch (Hawk.get(HawkConfig.THEME_TAG,0)) {
-            case 0:
-                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
-                break;
-            case 1:
-                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
-                break;
-            case 2:
-                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
-                break;
-        }
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
     }
 }

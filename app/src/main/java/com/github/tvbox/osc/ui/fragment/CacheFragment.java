@@ -20,6 +20,7 @@ import com.github.tvbox.osc.event.DownloadEvent;
 import com.github.tvbox.osc.ui.activity.DownloadActivity;
 import com.github.tvbox.osc.ui.adapter.CacheGridAdapter;
 import com.github.tvbox.osc.ui.adapter.DownloadAdapter;
+import com.github.tvbox.osc.ui.cinema.screens.CacheCinemaController;
 import com.github.tvbox.osc.util.FastClickCheckUtil;
 import com.github.tvbox.osc.util.Utils;
 import com.lxj.xpopup.XPopup;
@@ -46,7 +47,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class CacheFragment extends BaseVbFragment<FragmentCacheBinding> {
 
-    private CacheGridAdapter mGridAdapter;
+    private CacheCinemaController mCinemaController;
     private long lastReloadTime = 0;
     private boolean eventBusRegistered = false;
     /** 下载中集数的实时进度(来自 EventBus 事件,数据库不落盘,避免频繁写库)。
@@ -81,27 +82,25 @@ public class CacheFragment extends BaseVbFragment<FragmentCacheBinding> {
             eventBusRegistered = true;
             EventBus.getDefault().register(this);
         }
-        RecyclerView rv = mBinding.rvList;
-        rv.setLayoutManager(new GridLayoutManager(requireActivity(), 3));
-        // 总量在后台计算,先给占位文案;重置去重标记,保证视图重建后(值未变)也会回填真实总量
-        mBinding.tvStorage.setText("已占用: …");
         lastAppliedTotal = -1;
-        mGridAdapter = new CacheGridAdapter();
-        rv.setAdapter(mGridAdapter);
-        mGridAdapter.setOnItemClickListener((adapter, view, position) -> {
-            CacheGridAdapter.Item item = mGridAdapter.getData().get(position);
-            FastClickCheckUtil.check(view);
-            Intent intent = new Intent(requireActivity(), DownloadActivity.class);
-            intent.putExtra(DownloadActivity.EXTRA_GROUP_KEY, item.groupKey);
-            startActivity(intent);
-        });
-        mGridAdapter.setOnItemLongClickListener((adapter, view, position) -> {
-            CacheGridAdapter.Item item = mGridAdapter.getData().get(position);
-            FastClickCheckUtil.check(view);
-            confirmDeleteSeries(item.groupKey, item.name);
-            return true;
-        });
-        mBinding.btnClear.setOnClickListener(v -> confirmClearAll());
+        mCinemaController = new CacheCinemaController(
+                mBinding.composeView,
+                item -> {
+                    Intent intent = new Intent(requireActivity(), DownloadActivity.class);
+                    intent.putExtra(DownloadActivity.EXTRA_GROUP_KEY, item.groupKey);
+                    startActivity(intent);
+                    return kotlin.Unit.INSTANCE;
+                },
+                item -> {
+                    confirmDeleteSeries(item.groupKey, item.name);
+                    return kotlin.Unit.INSTANCE;
+                },
+                () -> {
+                    confirmClearAll();
+                    return kotlin.Unit.INSTANCE;
+                }
+        );
+        mCinemaController.updateStorageText("已占用: …");
         loadData();
     }
 
@@ -306,9 +305,8 @@ public class CacheFragment extends BaseVbFragment<FragmentCacheBinding> {
             items.add(item);
         }
         runOnUiThread(() -> {
-            if (mGridAdapter != null) {
-                mGridAdapter.setNewData(items);
-                mBinding.tvEmpty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+            if (mCinemaController != null) {
+                mCinemaController.updateItems(items);
             }
         });
         if (!pendingGroups.isEmpty()) {
@@ -322,8 +320,8 @@ public class CacheFragment extends BaseVbFragment<FragmentCacheBinding> {
                 item.sizeText = size != null && size > 0 ? DownloadStorage.formatSize(size) : null;
             }
             runOnUiThread(() -> {
-                if (mGridAdapter != null) {
-                    mGridAdapter.setNewData(items);
+                if (mCinemaController != null) {
+                    mCinemaController.updateItems(items);
                 }
             });
         }
@@ -404,8 +402,8 @@ public class CacheFragment extends BaseVbFragment<FragmentCacheBinding> {
         }
         lastAppliedTotal = total;
         runOnUiThread(() -> {
-            if (mBinding != null) {
-                mBinding.tvStorage.setText("已占用: " + DownloadStorage.formatSize(total));
+            if (mCinemaController != null) {
+                mCinemaController.updateStorageText("已占用: " + DownloadStorage.formatSize(total));
             }
         });
     }

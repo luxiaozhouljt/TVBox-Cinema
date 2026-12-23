@@ -1,104 +1,167 @@
 package com.github.tvbox.osc.ui.activity
 
 import android.os.Bundle
-import android.view.View
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
-import com.chad.library.adapter.base.BaseQuickAdapter
+import com.blankj.utilcode.util.ToastUtils
 import com.github.tvbox.osc.base.BaseVbActivity
 import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
 import com.github.tvbox.osc.databinding.ActivityHistoryBinding
-import com.github.tvbox.osc.ui.adapter.HistoryAdapter
-import com.github.tvbox.osc.util.FastClickCheckUtil
-import com.github.tvbox.osc.util.Utils
-import com.lxj.xpopup.XPopup
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.owen.tvrecyclerview.widget.V7GridLayoutManager
+import com.github.tvbox.osc.ui.cinema.components.CinemaEmptyState
+import com.github.tvbox.osc.ui.cinema.components.CinemaGlassPill
+import com.github.tvbox.osc.ui.cinema.components.CinemaPosterCard
+import com.github.tvbox.osc.ui.cinema.components.CinemaTopBar
+import com.github.tvbox.osc.ui.cinema.theme.CinemaTheme
+import com.github.tvbox.osc.ui.cinema.theme.CinemaTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class HistoryActivity : BaseVbActivity<ActivityHistoryBinding>() {
-    private var historyAdapter: HistoryAdapter? = null
+
+    private val itemsState = mutableStateOf<List<VodInfo>>(emptyList())
+    private val showClearDialog = mutableStateOf(false)
+
     override fun init() {
-        initView()
-        initData()
-    }
+        mBinding.composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        mBinding.composeView.setContent {
+            CinemaTheme {
+                val items = itemsState.value
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(CinemaTokens.Bg)
+                ) {
+                    CinemaTopBar(
+                        title = "观看历史",
+                        subtitle = if (items.isNotEmpty()) "共 ${items.size} 条 · 长按删除单条" else null,
+                        onBack = { finish() },
+                        actions = {
+                            if (items.isNotEmpty()) {
+                                CinemaGlassPill(
+                                    text = "清空",
+                                    leadingIcon = Icons.Rounded.DeleteOutline,
+                                    onClick = { showClearDialog.value = true }
+                                )
+                            }
+                        }
+                    )
 
-    private fun initView() {
-        setLoadSir(mBinding.mGridView)
-
-        mBinding.mGridView.setHasFixedSize(true)
-        mBinding.mGridView.setLayoutManager(GridLayoutManager(this, 3))
-        historyAdapter = HistoryAdapter()
-        mBinding.mGridView.setAdapter(historyAdapter)
-
-        historyAdapter!!.onItemLongClickListener =
-            BaseQuickAdapter.OnItemLongClickListener { _: BaseQuickAdapter<*, *>?, view: View?, position: Int ->
-                FastClickCheckUtil.check(view)
-                val vodInfo = historyAdapter!!.data[position]
-                historyAdapter!!.remove(position)
-                RoomDataManger.deleteVodRecord(vodInfo.sourceKey, vodInfo)
-                if (historyAdapter!!.data.isEmpty()) {
-                    mBinding.topTip.visibility = View.GONE
-                }
-                true
-            }
-
-        mBinding.rightView.setOnClickListener { view: View? ->
-            MaterialAlertDialogBuilder(this)
-                .setTitle("提示")
-                .setMessage("确定清空?")
-                .setNegativeButton("取消", null)
-                .setPositiveButton("确定") { _, _ ->
-
-                    showLoadingDialog()
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        RoomDataManger.deleteVodRecordAll()
-                        // 在主线程更新数据
-                        withContext(Dispatchers.Main) {
-                            dismissLoadingDialog()
-                            historyAdapter!!.setNewData(ArrayList())
-                            mBinding.topTip.visibility = View.GONE
-                            showEmpty()
+                    if (items.isEmpty()) {
+                        CinemaEmptyState(
+                            icon = Icons.Rounded.History,
+                            title = "暂无观看记录",
+                            subtitle = "播放过的影片会自动记录进度，下次打开一键续播"
+                        )
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(3),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            itemsIndexed(items, key = { index, vod -> "${index}_${vod.sourceKey}_${vod.id}" }) { _, vod ->
+                                CinemaPosterCard(
+                                    title = vod.name.orEmpty(),
+                                    posterUrl = vod.pic,
+                                    badge = vod.playNote?.takeIf { it.isNotBlank() } ?: vod.note,
+                                    onClick = { openDetail(vod) },
+                                    onLongClick = { removeHistory(vod) }
+                                )
+                            }
                         }
                     }
-
                 }
-.show()
-        }
 
-        historyAdapter!!.onItemClickListener =
-            BaseQuickAdapter.OnItemClickListener { _: BaseQuickAdapter<*, *>?, view: View?, position: Int ->
-                FastClickCheckUtil.check(view)
-                val vodInfo = historyAdapter!!.data[position]
-                val bundle = Bundle()
-                bundle.putString("id", vodInfo.id)
-                bundle.putString("sourceKey", vodInfo.sourceKey)
-                jumpActivity(DetailActivity::class.java, bundle)
+                if (showClearDialog.value) {
+                    AlertDialog(
+                        onDismissRequest = { showClearDialog.value = false },
+                        containerColor = CinemaTokens.Surface,
+                        titleContentColor = CinemaTokens.TextPrimary,
+                        textContentColor = CinemaTokens.TextSecondary,
+                        title = { Text("清空观看历史") },
+                        text = { Text("确定清空全部观看历史记录吗？") },
+                        dismissButton = {
+                            TextButton(onClick = { showClearDialog.value = false }) {
+                                Text("取消", color = CinemaTokens.TextSecondary)
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showClearDialog.value = false
+                                clearAll()
+                            }) {
+                                Text("确定", color = CinemaTokens.Danger)
+                            }
+                        }
+                    )
+                }
             }
+        }
+        loadData()
     }
 
-    private fun initData() {
+    override fun onResume() {
+        super.onResume()
+        loadData()
+    }
 
+    private fun openDetail(vod: VodInfo) {
+        val bundle = Bundle().apply {
+            putString("id", vod.id)
+            putString("sourceKey", vod.sourceKey)
+        }
+        jumpActivity(DetailActivity::class.java, bundle)
+    }
+
+    private fun removeHistory(vod: VodInfo) {
         lifecycleScope.launch(Dispatchers.IO) {
-            val allVodRecord = RoomDataManger.getAllVodRecord(100)
-            val vodInfoList: MutableList<VodInfo> = ArrayList()
-            for (vodInfo in allVodRecord) {
-                if (vodInfo.playNote != null && vodInfo.playNote.isNotEmpty()) vodInfo.note =
-                    vodInfo.playNote
-                vodInfoList.add(vodInfo)
-            }
-
+            RoomDataManger.deleteVodRecord(vod.sourceKey, vod)
             withContext(Dispatchers.Main) {
-                historyAdapter!!.setNewData(vodInfoList)
-                if (vodInfoList.isNotEmpty()) {
-                    showSuccess()
-                    mBinding.topTip.visibility = View.VISIBLE
-                } else {
-                    showEmpty()
-                }
+                itemsState.value = itemsState.value.filterNot { it.id == vod.id && it.sourceKey == vod.sourceKey }
+                ToastUtils.showShort("已删除记录")
+            }
+        }
+    }
+
+    private fun clearAll() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            RoomDataManger.deleteVodRecordAll()
+            withContext(Dispatchers.Main) {
+                itemsState.value = emptyList()
+            }
+        }
+    }
+
+    private fun loadData() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val all = RoomDataManger.getAllVodRecord(100) ?: emptyList()
+            all.forEach { vod ->
+                if (!vod.playNote.isNullOrEmpty()) vod.note = vod.playNote
+            }
+            withContext(Dispatchers.Main) {
+                itemsState.value = all.toList()
             }
         }
     }

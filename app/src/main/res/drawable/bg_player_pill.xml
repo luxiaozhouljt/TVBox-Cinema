@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 播放器进制度指示药丸底:视频上的深色半透明遮罩(不随主题变色) -->
+<!-- 暗黑影院毛玻璃药丸底（全屏播控胶囊 / 提示条） -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#A6000000" />
-    <corners android:radius="25dp" />
+    <solid android:color="#CC111622" />
+    <stroke
+        android:width="1dp"
+        android:color="#26FFFFFF" />
+    <corners android:radius="999dp" />
 </shape>

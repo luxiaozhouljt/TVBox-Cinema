@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
@@ -59,6 +60,12 @@ import com.github.tvbox.osc.service.PlayService;
 import com.github.tvbox.osc.ui.adapter.ParseAdapter;
 import com.github.tvbox.osc.ui.adapter.SeriesAdapter;
 import com.github.tvbox.osc.ui.adapter.SeriesFlagAdapter;
+import com.github.tvbox.osc.ui.cinema.screens.DetailCinemaCallbacks;
+import com.github.tvbox.osc.ui.cinema.screens.DetailCinemaController;
+import com.github.tvbox.osc.ui.cinema.screens.DetailCinemaUiState;
+import com.github.tvbox.osc.ui.cinema.screens.DetailEpisodeUi;
+import com.github.tvbox.osc.ui.cinema.screens.DetailFlagUi;
+import com.github.tvbox.osc.ui.cinema.screens.DetailParseUi;
 import com.github.tvbox.osc.ui.dialog.AllVodSeriesBottomDialog;
 import com.github.tvbox.osc.ui.dialog.AllVodSeriesRightDialog;
 import com.github.tvbox.osc.ui.dialog.CacheSelectDialog;
@@ -77,7 +84,9 @@ import com.github.tvbox.osc.viewmodel.SourceViewModel;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.gyf.immersionbar.BarHide;
 import com.gyf.immersionbar.ImmersionBar;
+import xyz.doikki.videoplayer.util.CutoutUtil;
 import com.lxj.xpopup.XPopup;
 import com.lxj.xpopup.core.BasePopupView;
 import com.lxj.xpopup.enums.PopupPosition;
@@ -120,6 +129,13 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
     public SeriesAdapter seriesAdapter;
     public String vodId;
     public String sourceKey;
+    private DetailCinemaController detailCinemaController;
+    private boolean isCollected = false;
+    private boolean isLoadingDetail = true;
+    private boolean isEmptyDetail = false;
+    private boolean showParseRow = false;
+    private ParseAdapter mParseAdapter = null;
+    private HashSet<String> mCachedUrls = new HashSet<>();
     private View seriesFlagFocus = null;
     private boolean isReverse;
     private String preFlag = "";
@@ -162,7 +178,35 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
                 .fitsSystemWindows(true)
                 .statusBarDarkFont(false)
                 .init();
-        toggleScreenShotListen(true);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && fullWindows) {
+            CutoutUtil.adaptCutoutAboveAndroidP(this, true);
+            ImmersionBar.with(this)
+                    .hideBar(BarHide.FLAG_HIDE_BAR)
+                    .navigationBarColor(R.color.black)
+                    .fitsSystemWindows(false)
+                    .init();
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (fullWindows) {
+            CutoutUtil.adaptCutoutAboveAndroidP(this, true);
+            ImmersionBar.with(this)
+                    .hideBar(BarHide.FLAG_HIDE_BAR)
+                    .navigationBarColor(R.color.black)
+                    .fitsSystemWindows(false)
+                    .init();
+            if (playFragment != null && playFragment.getController() != null) {
+                playFragment.getController().changedLandscape(true);
+            }
+        }
     }
 
     @Override
@@ -170,23 +214,21 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
         super.onResume();
         openBackgroundPlay = false;
         playServerSwitch(false);
-        mBinding.ivPrivateBrowsing.postDelayed(NotificationUtils::cancelAll, 800);
+        mBinding.detailComposeView.postDelayed(NotificationUtils::cancelAll, 800);
     }
 
     private void initView() {
-        mBinding.ivPrivateBrowsing.setVisibility(Hawk.get(HawkConfig.PRIVATE_BROWSING, false) ? View.VISIBLE : View.GONE);
-        mBinding.ivPrivateBrowsing.setOnClickListener(view -> ToastUtils.showShort("当前为无痕浏览"));
         mBinding.previewPlayerPlace.setVisibility(showPreview ? View.VISIBLE : View.GONE);
 
-        mBinding.mGridView.setHasFixedSize(true);
-        mBinding.mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 0, false));
-        mBinding.mGridView.addItemDecoration(new LinearSpacingItemDecoration(20, false));
-
+        // 保留内存态 Adapter，供全屏右侧抽屉 AllVodSeriesRightDialog 复用
         seriesAdapter = new SeriesAdapter(false);
-        mBinding.mGridView.setAdapter(seriesAdapter);
-        mBinding.mGridViewFlag.setHasFixedSize(true);
         seriesFlagAdapter = new SeriesFlagAdapter();
-        mBinding.mGridViewFlag.setAdapter(seriesFlagAdapter);
+        seriesFlagAdapter.setOnItemClickListener((adapter, view, position) -> chooseFlag(position));
+        seriesAdapter.setOnItemClickListener((adapter, view, position) -> {
+            FastClickCheckUtil.check(view);
+            chooseSeries(position, false);
+        });
+
         isReverse = false;
         preFlag = "";
         if (showPreview) {
@@ -195,93 +237,192 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
             getSupportFragmentManager().beginTransaction().show(playFragment).commitAllowingStateLoss();
         }
 
-        findViewById(R.id.ll_title).setOnClickListener(view -> {
-            new XPopup.Builder(this)
-                    .isViewMode(true)
-                    .asCustom(new VideoDetailDialog(this, vodInfo))
-                    .show();
-        });
-        findViewById(R.id.tvDownload).setOnClickListener(new View.OnClickListener() {
+        detailCinemaController = new DetailCinemaController(mBinding.detailComposeView, new DetailCinemaCallbacks() {
             @Override
-            public void onClick(View view) {
-                showCacheSelectDialog();
+            public void onFullscreen() {
+                if (playFragment != null && !fullWindows) {
+                    toggleFullPreview();
+                }
             }
-        });
-        mBinding.tvSort.setOnClickListener(new View.OnClickListener() {
-            @SuppressLint("NotifyDataSetChanged")
+
             @Override
-            public void onClick(View v) {
-                sortSeries();
-            }
-        });
-        mBinding.tvCast.setOnClickListener(v -> {
-            showCastDialog();
-        });
-        mBinding.tvCollect.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String text = mBinding.tvCollect.getText().toString();
-                if ("加入收藏".equals(text)) {
+            public void onToggleCollect() {
+                if (vodInfo == null) return;
+                if (!isCollected) {
                     RoomDataManger.insertVodCollect(sourceKey, vodInfo);
+                    isCollected = true;
                     Toast.makeText(DetailActivity.this, "已加入收藏夹", Toast.LENGTH_SHORT).show();
-                    mBinding.tvCollect.setText("取消收藏");
                 } else {
                     RoomDataManger.deleteVodCollect(sourceKey, vodInfo);
+                    isCollected = false;
                     Toast.makeText(DetailActivity.this, "已移除收藏夹", Toast.LENGTH_SHORT).show();
-                    mBinding.tvCollect.setText("加入收藏");
                 }
+                syncDetailUi();
             }
-        });
 
-        seriesFlagAdapter.setOnItemClickListener((adapter, view, position) -> {
-            chooseFlag(position);
-        });
-
-        seriesAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
             @Override
-            public void onItemClick(BaseQuickAdapter adapter, View view, int position) {
-                FastClickCheckUtil.check(view);
-                chooseSeries(position, false);
+            public void onDownload() {
+                showCacheSelectDialog();
             }
-        });
 
-        mBinding.tvAllSeries.setOnClickListener(view -> {
-            showAllSeriesDialog();
-        });
-
-        mBinding.tvSite.setOnClickListener(view -> {
-            startQuickSearch();
-            QuickSearchDialog quickSearchDialog = new QuickSearchDialog(DetailActivity.this);
-            EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH, quickSearchData));
-            EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH_WORD, quickSearchWord));
-            quickSearchDialog.show();
-            if (pauseRunnable != null && pauseRunnable.size() > 0) {
-                searchExecutorService = Executors.newFixedThreadPool(5);
-                for (Runnable runnable : pauseRunnable) {
-                    searchExecutorService.execute(runnable);
+            @Override
+            public void onCast() {
+                if (vodInfo != null && vodInfo.seriesMap != null && vodInfo.seriesMap.get(vodInfo.playFlag) != null
+                        && !vodInfo.seriesMap.get(vodInfo.playFlag).isEmpty()) {
+                    showCastDialog();
+                } else {
+                    ToastUtils.showShort("暂无可投屏线路");
                 }
-                pauseRunnable.clear();
-                pauseRunnable = null;
             }
-            quickSearchDialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
-                @Override
-                public void onDismiss(DialogInterface dialog) {
-                    try {
-                        if (searchExecutorService != null) {
-                            pauseRunnable = searchExecutorService.shutdownNow();
-                            searchExecutorService = null;
-                        }
-                    } catch (Throwable th) {
-                        th.printStackTrace();
+
+            @Override
+            public void onSwitchSourceSite() {
+                openQuickSearchSiteDialog();
+            }
+
+            @Override
+            public void onQuickLineChange() {
+                quickLineChange();
+            }
+
+            @Override
+            public void onSelectFlag(int index) {
+                chooseFlag(index);
+            }
+
+            @Override
+            public void onSelectEpisode(int index) {
+                chooseSeries(index, false);
+            }
+
+            @Override
+            public void onToggleSort() {
+                sortSeries();
+            }
+
+            @Override
+            public void onShowAllSeries() {
+                showAllSeriesDialog();
+            }
+
+            @Override
+            public void onSelectParse(int index) {
+                if (mParseAdapter != null && index >= 0 && index < mParseAdapter.getData().size()) {
+                    BaseQuickAdapter.OnItemClickListener clickListener = mParseAdapter.getOnItemClickListener();
+                    if (clickListener != null) {
+                        clickListener.onItemClick(mParseAdapter, null, index);
                     }
+                    syncDetailUi();
                 }
-            });
+            }
+
+            @Override
+            public void onRetry() {
+                loadDetail(vodId, sourceKey);
+            }
+
+            @Override
+            public void onPrivateTip() {
+                ToastUtils.showShort("当前为无痕浏览");
+            }
         });
-        mBinding.tvChangeLine.setOnClickListener(v -> {
-            FastClickCheckUtil.check(v);
-            quickLineChange();
+        syncDetailUi();
+    }
+
+    private void openQuickSearchSiteDialog() {
+        if (mVideo == null) return;
+        startQuickSearch();
+        QuickSearchDialog quickSearchDialog = new QuickSearchDialog(DetailActivity.this);
+        EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH, quickSearchData));
+        EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH_WORD, quickSearchWord));
+        quickSearchDialog.show();
+        if (pauseRunnable != null && pauseRunnable.size() > 0) {
+            searchExecutorService = Executors.newFixedThreadPool(5);
+            for (Runnable runnable : pauseRunnable) {
+                searchExecutorService.execute(runnable);
+            }
+            pauseRunnable.clear();
+            pauseRunnable = null;
+        }
+        quickSearchDialog.setOnDismissListener(dialog -> {
+            try {
+                if (searchExecutorService != null) {
+                    pauseRunnable = searchExecutorService.shutdownNow();
+                    searchExecutorService = null;
+                }
+            } catch (Throwable th) {
+                th.printStackTrace();
+            }
         });
-        setLoadSir(mBinding.llLayout);
+    }
+
+    private void syncDetailUi() {
+        if (detailCinemaController == null) return;
+        String siteName = "";
+        if (!TextUtils.isEmpty(sourceKey) && ApiConfig.get().getSource(sourceKey) != null) {
+            siteName = ApiConfig.get().getSource(sourceKey).getName();
+        }
+        String title = mVideo != null && !TextUtils.isEmpty(mVideo.name) ? mVideo.name : "";
+        String remark = mVideo != null && !TextUtils.isEmpty(mVideo.note) ? mVideo.note : "";
+        List<String> metaParts = new ArrayList<>();
+        if (mVideo != null) {
+            if (mVideo.year > 0) metaParts.add(String.valueOf(mVideo.year));
+            if (!TextUtils.isEmpty(mVideo.area)) metaParts.add(mVideo.area);
+            if (!TextUtils.isEmpty(mVideo.type)) metaParts.add(mVideo.type);
+            if (!TextUtils.isEmpty(mVideo.lang)) metaParts.add(mVideo.lang);
+        }
+        List<String> crewParts = new ArrayList<>();
+        if (mVideo != null) {
+            if (!TextUtils.isEmpty(mVideo.director)) crewParts.add("导演：" + mVideo.director);
+            if (!TextUtils.isEmpty(mVideo.actor)) crewParts.add("主演：" + mVideo.actor);
+        }
+        String description = mVideo != null && !TextUtils.isEmpty(mVideo.des) ? mVideo.des.trim() : "";
+
+        List<DetailFlagUi> flagUis = new ArrayList<>();
+        List<DetailEpisodeUi> episodeUis = new ArrayList<>();
+        boolean hasPlaylist = vodInfo != null && vodInfo.seriesMap != null && !vodInfo.seriesMap.isEmpty();
+        if (hasPlaylist) {
+            if (vodInfo.seriesFlags != null) {
+                for (VodInfo.VodSeriesFlag f : vodInfo.seriesFlags) {
+                    flagUis.add(new DetailFlagUi(f.name == null ? "" : f.name, f.selected));
+                }
+            }
+            List<VodInfo.VodSeries> currentSeries = vodInfo.seriesMap.get(vodInfo.playFlag);
+            if (currentSeries != null) {
+                for (VodInfo.VodSeries ep : currentSeries) {
+                    boolean cached = ep.url != null && mCachedUrls.contains(ep.url);
+                    episodeUis.add(new DetailEpisodeUi(ep.name == null ? "" : ep.name, ep.selected, cached));
+                }
+            }
+        }
+
+        List<DetailParseUi> parseUis = new ArrayList<>();
+        if (showParseRow && mParseAdapter != null && mParseAdapter.getData() != null) {
+            ParseBean defaultParse = ApiConfig.get().getDefaultParse();
+            for (ParseBean pb : mParseAdapter.getData()) {
+                boolean sel = pb != null && (pb.isDefault() || (defaultParse != null && pb.equals(defaultParse)));
+                parseUis.add(new DetailParseUi(pb != null && pb.getName() != null ? pb.getName() : "解析", sel));
+            }
+        }
+
+        detailCinemaController.update(new DetailCinemaUiState(
+                isLoadingDetail,
+                isEmptyDetail,
+                title,
+                siteName == null ? "" : siteName,
+                remark,
+                TextUtils.join(" · ", metaParts),
+                TextUtils.join("  ", crewParts),
+                description,
+                isCollected,
+                Hawk.get(HawkConfig.PRIVATE_BROWSING, false),
+                hasPlaylist,
+                isReverse,
+                flagUis,
+                episodeUis,
+                showParseRow,
+                parseUis
+        ));
     }
 
     @Override
@@ -320,6 +461,7 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
 //                    insertVod(sourceKey, vodInfo);
 
             seriesAdapter.notifyDataSetChanged();
+            syncDetailUi();
         }
     }
 
@@ -335,8 +477,10 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
 
     public void showAllSeriesDialog() {
         if (fullWindows) {
+            int drawerWidth = Math.min(ConvertUtils.dp2px(390), (int) (ScreenUtils.getScreenWidth() * 0.48f));
             mAllSeriesRightDialog = new XPopup.Builder(this)
                     .isViewMode(true)//隐藏导航栏(手势条)在dialog模式下会闪一下,改为view模式,但需处理onBackPress的隐藏,下方同理
+                    .popupWidth(drawerWidth)
                     .popupHeight(ScreenUtils.getScreenHeight())
                     .popupPosition(PopupPosition.Right)
                     .enableDrag(false)//禁用拖拽,内部有横向rv
@@ -401,6 +545,7 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
 
             seriesAdapter.getData().get(vodInfo.playIndex).selected = true;
             seriesAdapter.notifyItemChanged(vodInfo.playIndex);
+            syncDetailUi();
 
             //选集全屏 想选集不全屏的注释下面一行
             if (!showPreview || reload || reloadWithChangeLine) {
@@ -447,9 +592,7 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
                 App.getInstance().setVodInfo(previewVodInfo);
             }
             playFragment.setData(bundle);
-
-            //定位选集
-            mBinding.mGridView.scrollToPosition(vodInfo.playIndex);
+            syncDetailUi();
         }
     }
 
@@ -481,21 +624,14 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
             @Override
             public void onChanged(AbsXml absXml) {
                 if (absXml != null && absXml.movie != null && absXml.movie.videoList != null && absXml.movie.videoList.size() > 0) {
-                    showSuccess();
+                    isLoadingDetail = false;
+                    isEmptyDetail = false;
                     mVideo = absXml.movie.videoList.get(0);
                     vodInfo = new VodInfo();
                     vodInfo.setVideo(mVideo);
                     vodInfo.sourceKey = mVideo.sourceKey;
 
-                    mBinding.tvName.setText(TextUtils.isEmpty(mVideo.name) ? "暂无信息" : mVideo.name);
-                    String srcName = ApiConfig.get().getSource(mVideo.sourceKey).getName();
-                    mBinding.tvSite.setText("来源：" + (TextUtils.isEmpty(srcName) ? "未知" : srcName));
-
                     if (vodInfo.seriesMap != null && vodInfo.seriesMap.size() > 0) {//线路
-                        mBinding.mGridViewFlag.setVisibility(View.VISIBLE);
-                        mBinding.mGridView.setVisibility(View.VISIBLE);
-                        mBinding.mEmptyPlaylist.setVisibility(View.GONE);
-
                         VodInfo vodInfoRecord = RoomDataManger.getVodInfo(sourceKey, vodId);
                         // 读取历史记录
                         if (vodInfoRecord != null) {
@@ -509,6 +645,7 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
                             vodInfo.playerCfg = "";
                             vodInfo.reverseSort = false;
                         }
+                        isReverse = vodInfo.reverseSort;
 
                         if (vodInfo.reverseSort) {
                             vodInfo.reverse();
@@ -517,19 +654,11 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
                         if (vodInfo.playFlag == null || !vodInfo.seriesMap.containsKey(vodInfo.playFlag))
                             vodInfo.playFlag = (String) vodInfo.seriesMap.keySet().toArray()[0];
 
-                        int flagScrollTo = 0;
                         for (int j = 0; j < vodInfo.seriesFlags.size(); j++) {
                             VodInfo.VodSeriesFlag flag = vodInfo.seriesFlags.get(j);
-                            if (flag.name.equals(vodInfo.playFlag)) {
-                                flagScrollTo = j;
-                                flag.selected = true;
-                            } else
-                                flag.selected = false;
+                            flag.selected = flag.name.equals(vodInfo.playFlag);
                         }
-//                        setTextShow(tvPlayUrl, "播放地址：", vodInfo.seriesMap.get(vodInfo.playFlag).get(0).url);
-                        //设置线路数据
                         seriesFlagAdapter.setNewData(vodInfo.seriesFlags);
-                        mBinding.mGridViewFlag.scrollToPosition(flagScrollTo);
 
                         refreshList();
                         if (showPreview) {
@@ -537,15 +666,14 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
                             mBinding.previewPlayer.setVisibility(View.VISIBLE);
                             toggleSubtitleTextSize();
                         }
-                        // startQuickSearch();
-                    } else {//空布局
-                        mBinding.mGridViewFlag.setVisibility(View.GONE);
-                        mBinding.mGridView.setVisibility(View.GONE);
-                        mBinding.mEmptyPlaylist.setVisibility(View.VISIBLE);
+                    } else {
+                        syncDetailUi();
                     }
                 } else {
-                    showEmpty();
+                    isLoadingDetail = false;
+                    isEmptyDetail = true;
                     mBinding.previewPlayer.setVisibility(View.GONE);
+                    syncDetailUi();
                 }
             }
         });
@@ -570,14 +698,11 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
         if (vid != null) {
             vodId = vid;
             sourceKey = key;
-            showLoading();
+            isLoadingDetail = true;
+            isEmptyDetail = false;
+            isCollected = RoomDataManger.isVodCollect(sourceKey, vodId);
+            syncDetailUi();
             sourceViewModel.getDetail(sourceKey, vodId);
-            boolean isVodCollect = RoomDataManger.isVodCollect(sourceKey, vodId);
-            if (isVodCollect) {
-                mBinding.tvCollect.setText("取消收藏");
-            } else {
-                mBinding.tvCollect.setText("加入收藏");
-            }
         }
     }
 
@@ -613,6 +738,7 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
                     vodInfo.playIndex = index;
                     //保存历史
                     insertVod(sourceKey, vodInfo);
+                    syncDetailUi();
                 } else if (event.obj instanceof JSONObject) {
                     vodInfo.playerCfg = ((JSONObject) event.obj).toString();
                     //保存历史
@@ -801,7 +927,6 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
         }
         if (fullWindows) {
             toggleFullPreview();
-            mBinding.mGridView.requestFocus();
             return;
         }
         super.onBackPressed();
@@ -838,12 +963,7 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
         playFragment.changedLandscape(fullWindows);
         //activity处理预览尺寸(全屏/非全屏预览)
         mBinding.previewPlayer.setLayoutParams(fullWindows ? windowsFull : windowsPreview);
-        mBinding.mGridView.setVisibility(fullWindows ? View.GONE : View.VISIBLE);
-        mBinding.mGridViewFlag.setVisibility(fullWindows ? View.GONE : View.VISIBLE);
-
-        //全屏下禁用详情页几个按键的焦点 防止上键跑过来
-        mBinding.tvSort.setFocusable(!fullWindows);
-        mBinding.tvCollect.setFocusable(!fullWindows);
+        mBinding.detailComposeView.setVisibility(fullWindows ? View.GONE : View.VISIBLE);
         toggleSubtitleTextSize();
     }
 
@@ -925,8 +1045,10 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
     public void refreshCachedBadge() {
         if (vodInfo == null || seriesAdapter == null || vodInfo.seriesMap == null
                 || vodInfo.seriesMap.get(vodInfo.playFlag) == null) return;
-        seriesAdapter.setCachedUrls(getCachedUrls());
+        mCachedUrls = getCachedUrls();
+        seriesAdapter.setCachedUrls(mCachedUrls);
         seriesAdapter.notifyDataSetChanged();
+        syncDetailUi();
     }
 
     public void use1DMDownload() {
@@ -949,20 +1071,7 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
             if (isIntentSafe) {
                 startActivity(intent); // 启动1DM App
             } else {
-                // 如果1DM App未安装，提示用户安装1DM App
-                AlertDialog.Builder builder = new AlertDialog.Builder(this);
-                builder.setTitle("请先安装1DM+下载管理器");
-                builder.setMessage("为了下载视频，请先安装1DM+下载管理器。是否现在安装？");
-                builder.setPositiveButton("立即下载", new DialogInterface.OnClickListener() {
-
-                    public void onClick(DialogInterface dialog, int which) {
-                        // 跳转到下载链接
-                        Intent downloadIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://od.lk/d/MzRfMTg0NTcxMDdf/1DM _v15.6.apk"));
-                        startActivity(downloadIntent);
-                    }
-                });
-                builder.setNegativeButton("取消", null);
-                builder.show();
+                showCacheSelectDialog();
             }
         } else {
             ToastUtils.showShort("资源异常,请稍后重试");
@@ -1105,70 +1214,20 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
             if (currentIndex >= flags.size()) {
                 currentIndex = 0;
             }
-            mBinding.mGridViewFlag.smoothScrollToPosition(currentIndex);
             chooseFlag(currentIndex);
-            mBinding.mGridView.postDelayed(() -> chooseSeries(vodInfo.playIndex, true), 300);
+            mBinding.detailComposeView.postDelayed(() -> chooseSeries(vodInfo.playIndex, true), 260);
         }
     }
 
     public void showParseRoot(boolean show, ParseAdapter adapter) {
-        mBinding.rvParse.setAdapter(adapter);
-        int defaultIndex = 0;
-        for (int i = 0; i < adapter.getData().size(); i++) {
-            if (adapter.getData().get(i).isDefault()) {
-                defaultIndex = i;
-                break;
-            }
-        }
-        if (defaultIndex != 0) {
-            mBinding.rvParse.scrollToPosition(defaultIndex);
-        }
-        mBinding.parseRoot.setVisibility(show ? View.VISIBLE : View.GONE);
+        mParseAdapter = adapter;
+        showParseRow = show;
+        syncDetailUi();
     }
 
     private void toggleScreenShotListen(boolean open) {
-        if (open){
-            if (screenShotListenManager == null){
-                screenShotListenManager = ScreenShotListenManager.newInstance(this);
-            }
-            screenShotListenManager.setListener(imagePath -> {
-
-                if (playFragment.getPlayer().isInPlaybackState())return;
-
-                new XPopup.Builder(this)
-                        .isDarkTheme(Utils.isDarkTheme())
-                        .asCenterList("",new String[]{"跳转阿狸","跳转优汐","跳转夸父","关闭"}, null, (position, text) -> {
-                            String pkg = "";
-                            String cls = "";
-                            switch (position){
-                                case 0:
-                                    pkg = "com.alicloud.databox";
-                                    cls = "com.alicloud.databox.launcher.splash.SplashActivity";
-                                    break;
-                                case 1:
-                                    pkg = "com.UCMobile";
-                                    cls = "com.uc.browser.InnerUCMobile";
-                                    break;
-                                case 2:
-                                    pkg = "com.quark.browser";
-                                    cls = "com.ucpro.MainActivity";
-                                    break;
-                                case 3:
-                                    return;
-                            }
-                            try {
-                                startActivity(new Intent().setComponent(new ComponentName(pkg, cls)));
-                            }catch (Exception e){
-                                ToastUtils.showShort("未找到应用");
-                            }
-                        })
-                        .show();
-            });
-            screenShotListenManager.startListen();
-        }else {
-            if (screenShotListenManager != null) {
-                screenShotListenManager.stopListen();
-            }
+        if (!open && screenShotListenManager != null) {
+            screenShotListenManager.stopListen();
         }
     }
 }

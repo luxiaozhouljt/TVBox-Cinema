@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.os.Handler;
 import android.os.Message;
+import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -17,6 +18,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.DiffUtil;
 
 import com.blankj.utilcode.util.LogUtils;
@@ -138,6 +142,9 @@ public class LocalVideoController extends BaseController {
     int myHandleSeconds = 4000;//闲置多少毫秒秒关闭底栏  默认6秒
 
     int videoPlayState = 0;
+    private boolean isFullScreenMode = false;
+    private int mTopBaseLeft, mTopBaseTop, mTopBaseRight, mTopBaseBottom;
+    private int mBottomBaseLeft, mBottomBaseTop, mBottomBaseRight, mBottomBaseBottom;
 
     private final SimpleDateFormat mClockFormat = new SimpleDateFormat("HH:mm");
     private Runnable myRunnable2 = new Runnable() {
@@ -151,11 +158,18 @@ public class LocalVideoController extends BaseController {
                 mPlayLoadNetSpeedRightTop.setText(speed);
                 int[] videoSize = mControlWrapper.getVideoSize();
                 if (videoSize[0] > 0 && videoSize[1] > 0) {
-                    mVideoSize.setText(videoSize[0] + " x " + videoSize[1]);
+                    String label = PlayerHelper.formatResolutionLabel(videoSize[0], videoSize[1]);
+                    mVideoSize.setText(label.isEmpty()
+                            ? (videoSize[0] + " x " + videoSize[1])
+                            : (label + " · " + videoSize[0] + "x" + videoSize[1]));
                 }
             }
-            if (mPlayLoadNetSpeed.getVisibility() == VISIBLE) {
+            boolean buffering = videoPlayState == VideoView.STATE_PREPARING || videoPlayState == VideoView.STATE_BUFFERING;
+            if (buffering && mProgressRoot.getVisibility() == GONE && !TextUtils.isEmpty(speed)) {
                 mPlayLoadNetSpeed.setText(speed);
+                mPlayLoadNetSpeed.setVisibility(VISIBLE);
+            } else {
+                mPlayLoadNetSpeed.setVisibility(GONE);
             }
             mHandler.postDelayed(this, 1000);
         }
@@ -204,6 +218,21 @@ public class LocalVideoController extends BaseController {
         mLandscapePortraitBtn = findViewById(R.id.landscape_portrait);
         mIvPlayStatus = findViewById(R.id.play_status);
         initSubtitleInfo();
+        mTopBaseLeft = mTopRoot2.getPaddingLeft();
+        mTopBaseTop = mTopRoot2.getPaddingTop();
+        mTopBaseRight = mTopRoot2.getPaddingRight();
+        mTopBaseBottom = mTopRoot2.getPaddingBottom();
+        mBottomBaseLeft = mBottomRoot.getPaddingLeft();
+        mBottomBaseTop = mBottomRoot.getPaddingTop();
+        mBottomBaseRight = mBottomRoot.getPaddingRight();
+        mBottomBaseBottom = mBottomRoot.getPaddingBottom();
+        View rootView = findViewById(R.id.rootView);
+        if (rootView != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, insets) -> {
+                applySafeInsets(insets);
+                return insets;
+            });
+        }
 
         //本地播放没小屏播放,直接显示上下集(后续将本地播放的xml独立)
         mPreBtn.setVisibility(VISIBLE);
@@ -319,10 +348,7 @@ public class LocalVideoController extends BaseController {
                 myHandle.removeCallbacks(myRunnable);
                 myHandle.postDelayed(myRunnable, myHandleSeconds);
                 try {
-                    int scaleType = mPlayerConfig.getInt("sc");
-                    scaleType++;
-                    if (scaleType > 5)
-                        scaleType = 0;
+                    int scaleType = PlayerHelper.toggleScaleType(mPlayerConfig.getInt("sc"));
                     mPlayerConfig.put("sc", scaleType);
                     updatePlayerCfgView();
                     listener.updatePlayerCfg();
@@ -669,11 +695,12 @@ public class LocalVideoController extends BaseController {
     void updatePlayerCfgView() {
         try {
             int playerType = mPlayerConfig.getInt("pl");
+            int normalizedScale = PlayerHelper.normalizeScaleType(mPlayerConfig.getInt("sc"));
+            mPlayerConfig.put("sc", normalizedScale);
             mPlayerBtn.setText(PlayerHelper.getPlayerName(playerType));
-            mPlayerScaleBtn.setText(PlayerHelper.getScaleName(mPlayerConfig.getInt("sc")));
             mPlayerIJKBtn.setText(mPlayerConfig.getString("ijk"));
             mPlayerIJKBtn.setVisibility(playerType == 1 ? VISIBLE : GONE);
-            mPlayerScaleBtn.setText(PlayerHelper.getScaleName(mPlayerConfig.getInt("sc")));
+            mPlayerScaleBtn.setText(PlayerHelper.getScaleName(normalizedScale));
             mPlayerSpeedBtn.setText("x" + mPlayerConfig.getDouble("sp"));
             mPlayerTimeStartBtn.setText(PlayerUtils.stringForTime(mPlayerConfig.getInt("st") * 1000));
             mPlayerTimeSkipBtn.setText(PlayerUtils.stringForTime(mPlayerConfig.getInt("et") * 1000));
@@ -681,6 +708,34 @@ public class LocalVideoController extends BaseController {
         } catch (JSONException e) {
             e.printStackTrace();
         }
+    }
+
+    public void changedLandscape(boolean full) {
+        isFullScreenMode = full;
+        View rootView = findViewById(R.id.rootView);
+        if (rootView != null) {
+            applySafeInsets(ViewCompat.getRootWindowInsets(rootView));
+            ViewCompat.requestApplyInsets(rootView);
+        }
+    }
+
+    private void applySafeInsets(WindowInsetsCompat insets) {
+        if (mTopRoot2 == null || mBottomRoot == null) return;
+        int cutLeft = 0, cutRight = 0, cutTop = 0, cutBottom = 0;
+        if (isFullScreenMode && insets != null) {
+            Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            cutLeft = cutout.left;
+            cutRight = cutout.right;
+            cutTop = cutout.top;
+            cutBottom = cutout.bottom;
+            int minEdge = (int) (12 * getResources().getDisplayMetrics().density);
+            if (getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+                cutLeft = Math.max(cutLeft, minEdge);
+                cutRight = Math.max(cutRight, minEdge);
+            }
+        }
+        mTopRoot2.setPadding(mTopBaseLeft + cutLeft, mTopBaseTop + cutTop, mTopBaseRight + cutRight, mTopBaseBottom);
+        mBottomRoot.setPadding(mBottomBaseLeft + cutLeft, mBottomBaseTop, mBottomBaseRight + cutRight, mBottomBaseBottom + cutBottom);
     }
 
     public void setTitle(String playTitleInfo) {
@@ -845,7 +900,13 @@ public class LocalVideoController extends BaseController {
                 break;
             case VideoView.STATE_PREPARING:
             case VideoView.STATE_BUFFERING:
-                if (mProgressRoot.getVisibility() == GONE) mPlayLoadNetSpeed.setVisibility(VISIBLE);
+                String curSpeed = mControlWrapper != null ? PlayerHelper.getDisplaySpeed(mControlWrapper.getTcpSpeed()) : "";
+                if (mProgressRoot.getVisibility() == GONE && !TextUtils.isEmpty(curSpeed)) {
+                    mPlayLoadNetSpeed.setText(curSpeed);
+                    mPlayLoadNetSpeed.setVisibility(VISIBLE);
+                } else {
+                    mPlayLoadNetSpeed.setVisibility(GONE);
+                }
                 break;
             case VideoView.STATE_PLAYBACK_COMPLETED:
                 listener.playNext(true);

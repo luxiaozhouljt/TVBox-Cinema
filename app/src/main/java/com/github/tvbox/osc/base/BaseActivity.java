@@ -81,7 +81,8 @@ public abstract class BaseActivity extends AppCompatActivity implements CustomAd
     private void initStatusBar(){
         MaterialToolbar toolbar = findToolbar(getWindow().getDecorView().findViewById(android.R.id.content));
         ImmersionBar.with(this)
-                .statusBarDarkFont(!Utils.isDarkTheme())
+                .statusBarDarkFont(false)
+                .navigationBarDarkIcon(false)
                 .titleBar(toolbar)
                 .navigationBarColor(android.R.color.transparent)
                 .init();
@@ -240,8 +241,8 @@ public abstract class BaseActivity extends AppCompatActivity implements CustomAd
     public void showLoadingDialog() {
         if (loadingPopup == null) {
             loadingPopup = new XPopup.Builder(this)
-                    .isLightNavigationBar(true)
-                    .hasShadowBg(false)
+                    .isLightNavigationBar(false)
+                    .hasShadowBg(true)
                     .asLoading();
         }
         loadingPopup.show();

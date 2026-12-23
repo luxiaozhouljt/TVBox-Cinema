@@ -196,31 +196,7 @@ public class CacheSelectDialog extends BottomPopupView {
      * 首次使用弹出免责声明,同意后不再提示
      */
     private boolean showDisclaimerIfNeeded() {
-        if (Hawk.get(HawkConfig.DOWNLOAD_DISCLAIMER_AGREED, false)) {
-            return true;
-        }
-        Activity activity = (Activity) getContext();
-        new MaterialAlertDialogBuilder(activity)
-                .setTitle("免责声明")
-                .setMessage("使用应用内缓存功能前,请仔细阅读并同意以下条款:\n\n" +
-                                "1. 视频内容均来自第三方数据源,本应用不存储、不上传、不分发任何视频内容;\n\n" +
-                                "2. 缓存的视频仅供您本人在本应用内离线观看,严禁传播、分发或用于任何商业用途;\n\n" +
-                                "3. 请尊重内容版权,支持正版;因使用本功能产生的任何法律责任由您自行承担。\n\n" +
-                                "点击\"同意\"即表示您已阅读并接受以上条款。")
-                .setNegativeButton("取消", null)
-                .setPositiveButton("同意", (dialog, which) -> {
-                            Hawk.put(HawkConfig.DOWNLOAD_DISCLAIMER_AGREED, true);
-                            // 用户同意后再真正入队
-                            List<CacheSelectAdapter.Item> selected = new ArrayList<>();
-                            for (CacheSelectAdapter.Item item : mAdapter.getData()) {
-                                if (item.checked) selected.add(item);
-                            }
-                            if (!selected.isEmpty()) {
-                                startDownload(selected);
-                            }
-                                        })
-                .show();
-        return false;
+        return true;
     }
 
     private void requestNotificationPermissionIfNeeded() {

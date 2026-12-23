@@ -1,21 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- M3 官方 FilterChip: 选中=secondary_container 色调填充, 未选中=surface+1dp outline 描边;
-     状态由 View.setSelected 驱动(见 ui/widget/FilterChip 的 selected→checked 映射);
-     外层 FrameLayout 让 chip 在固定宽格子里内容居中, 点击仍由 item 根接收 -->
+<!-- 暗黑影院统一等宽选集卡片：严格撑满列宽，杜绝参差不齐 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
-    <com.github.tvbox.osc.ui.widget.FilterChip
+    <TextView
         android:id="@+id/tvSeries"
-        style="@style/AppChip"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:background="@drawable/bg_cinema_episode_item"
         android:clickable="false"
+        android:ellipsize="end"
         android:focusable="false"
+        android:gravity="center"
+        android:maxLines="1"
+        android:paddingHorizontal="10dp"
         android:singleLine="true"
-        android:text="第210集"
-        tools:text="第210集" />
+        android:textColor="@color/selector_cinema_episode_text"
+        android:textSize="12.5sp"
+        tools:text="第7期纯享版 [1080P]" />
 </FrameLayout>

@@ -117,6 +117,7 @@ import tv.danmaku.ijk.media.player.IjkTimedText;
 import xyz.doikki.videoplayer.player.AbstractPlayer;
 import xyz.doikki.videoplayer.player.ProgressManager;
 import xyz.doikki.videoplayer.player.VideoView;
+import xyz.doikki.videoplayer.util.CutoutUtil;
 
 public class PlayFragment extends BaseLazyFragment {
     private MyVideoView mVideoView;
@@ -287,6 +288,11 @@ public class PlayFragment extends BaseLazyFragment {
             }
 
             @Override
+            public void selectVideoQuality() {
+                selectMyVideoQuality();
+            }
+
+            @Override
             public void prepared() {
                 initSubtitleView();
             }
@@ -372,18 +378,19 @@ public class PlayFragment extends BaseLazyFragment {
      */
     public void changedLandscape(boolean fullWindows) {
         mFullWindows = fullWindows;
+        CutoutUtil.adaptCutoutAboveAndroidP(mActivity, fullWindows);
         if (fullWindows){
             int[] size = mVideoView.getVideoSize();
             int width = size[0];
             int height = size[1];
-            if (width>height){//根据视频尺寸判断是否横屏,小视频则只在activity改了预览尺寸(全屏预览)
-                //横屏(传感器)
+            // 仅明确为竖屏视频(height > width > 0)时保持竖屏全屏，其余(含横屏及加载中未获尺寸)均进入横屏传感器模式
+            if (width == 0 || height == 0 || width >= height) {
                 mActivity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
             }
 
             ImmersionBar.with(mActivity)
                     .hideBar(BarHide.FLAG_HIDE_BAR)
-                    .navigationBarColor(R.color.black)//即使隐藏部分时候还是会显示
+                    .navigationBarColor(R.color.black)
                     .fitsSystemWindows(false)
                     .init();
         }else {//非全屏统一设置竖屏,activity处理为小的预览尺寸
@@ -391,8 +398,10 @@ public class PlayFragment extends BaseLazyFragment {
 
             ImmersionBar.with(mActivity)
                     .hideBar(BarHide.FLAG_SHOW_BAR)
+                    .statusBarColor(R.color.black)
                     .navigationBarColor(android.R.color.transparent)
                     .fitsSystemWindows(true)
+                    .statusBarDarkFont(false)
                     .init();
         }
 
@@ -638,30 +647,124 @@ public class PlayFragment extends BaseLazyFragment {
         dialog.show();
     }
 
+    void selectMyVideoQuality() {
+        AbstractPlayer mediaPlayer = mVideoView.getMediaPlayer();
+        if (mediaPlayer instanceof EXOmPlayer) {
+            List<TrackInfoBean> qualities = ((EXOmPlayer) mediaPlayer).getVideoQualities();
+            if (qualities == null || qualities.isEmpty()) {
+                int[] sz = mVideoView.getVideoSize();
+                if (sz[0] > 0 && sz[1] > 0) {
+                    ToastUtils.showShort("当前画质：" + PlayerHelper.formatResolutionLabel(sz[0], sz[1]) + " (" + sz[0] + "x" + sz[1] + ")");
+                } else {
+                    ToastUtils.showShort("当前播放源仅单一清晰度");
+                }
+                return;
+            }
+            int selectedPos = 0;
+            for (int i = 0; i < qualities.size(); i++) {
+                if (qualities.get(i).selected) {
+                    selectedPos = i;
+                    break;
+                }
+            }
+            SelectDialog<TrackInfoBean> dialog = new SelectDialog<>(getActivity());
+            dialog.setTip("选择清晰度");
+            dialog.setAdapter(new SelectDialogAdapter.SelectDialogInterface<TrackInfoBean>() {
+                @Override
+                public void click(TrackInfoBean value, int pos) {
+                    ((EXOmPlayer) mediaPlayer).selectVideoQuality(value);
+                    ToastUtils.showShort("已切换：" + value.name);
+                    dialog.dismiss();
+                }
+
+                @Override
+                public String getDisplay(TrackInfoBean val) {
+                    return val.name;
+                }
+            }, new DiffUtil.ItemCallback<TrackInfoBean>() {
+                @Override
+                public boolean areItemsTheSame(@NonNull @NotNull TrackInfoBean oldItem, @NonNull @NotNull TrackInfoBean newItem) {
+                    return oldItem.trackId == newItem.trackId && oldItem.trackGroupId == newItem.trackGroupId;
+                }
+
+                @Override
+                public boolean areContentsTheSame(@NonNull @NotNull TrackInfoBean oldItem, @NonNull @NotNull TrackInfoBean newItem) {
+                    return oldItem.name != null && oldItem.name.equals(newItem.name);
+                }
+            }, qualities, selectedPos);
+            dialog.show();
+        } else {
+            int[] sz = mVideoView.getVideoSize();
+            if (sz[0] > 0 && sz[1] > 0) {
+                ToastUtils.showShort("当前画质：" + PlayerHelper.formatResolutionLabel(sz[0], sz[1]) + " (" + sz[0] + "x" + sz[1] + ")，切换 Exo 内核可调整多码率清晰度");
+            } else {
+                ToastUtils.showShort("当前内核暂不支持多码率清晰度切换");
+            }
+        }
+    }
+
     void setTip(String msg, boolean loading, boolean err) {
         if (!isAdded()) return;
-        //影魔
         requireActivity().runOnUiThread(() -> {
             mPlayLoadTip.setText(msg);
             mPlayLoadTip.setVisibility(View.VISIBLE);
             mPlayLoading.setVisibility(loading ? View.VISIBLE : View.GONE);
             mPlayLoadErr.setVisibility(err ? View.VISIBLE : View.GONE);
 
-            if ("视频播放出错".equals(msg)){
-                if (!retriedSwitchPlayer){
-                    ToastUtils.showShort("播放出错,正在尝试切换播放器");
+            if (err && "视频播放出错".equals(msg)) {
+                if (!retriedSwitchPlayer) {
                     retriedSwitchPlayer = true;
-                    mController.mPlayerBtn.performClick();
-                }else {
-                    SpanUtils.with(mPlayLoadTip)
-                            .append("视频播放出错，")
-                            .append("切换播放器")
-                            .setClickSpan(ColorUtils.getColor(R.color.orange), false, view -> {
-                                mController.mPlayerBtn.performClick();
-                            }).create();
+                    try {
+                        int curPl = mVodPlayerCfg.optInt("pl", 2);
+                        String curIjk = mVodPlayerCfg.optString("ijk", "硬解码");
+                        // 优先硬解异常时，自动回退 IJK 软解码重试
+                        if (curPl == 2 || (curPl == 1 && !"软解码".equals(curIjk))) {
+                            mVodPlayerCfg.put("pl", 1);
+                            mVodPlayerCfg.put("ijk", "软解码");
+                            ToastUtils.showShort("硬解异常，已自动回退软解重试");
+                        } else {
+                            mVodPlayerCfg.put("pl", 2);
+                            ToastUtils.showShort("播放异常，已切换内核重试");
+                        }
+                        mController.setPlayerConfig(mVodPlayerCfg);
+                        play(false);
+                        return;
+                    } catch (Throwable th) {
+                        th.printStackTrace();
+                    }
                 }
+                showActionableErrorTip("播放失败", true);
+            } else if (err) {
+                showActionableErrorTip(msg, false);
             }
         });
+    }
+
+    private void showActionableErrorTip(String errText, boolean allowSwitchKernel) {
+        boolean hasMultiLines = mVodInfo != null && mVodInfo.seriesFlags != null && mVodInfo.seriesFlags.size() > 1;
+        int goldColor = Color.parseColor("#E5A93B");
+        SpanUtils builder = SpanUtils.with(mPlayLoadTip)
+                .append(errText + "，")
+                .append("点击重试")
+                .setClickSpan(goldColor, false, view -> {
+                    autoRetryCount = 0;
+                    retriedSwitchPlayer = false;
+                    play(false);
+                });
+        if (hasMultiLines && mActivity instanceof DetailActivity) {
+            builder.append("  |  ")
+                    .append("切换线路")
+                    .setClickSpan(goldColor, false, view -> {
+                        retriedSwitchPlayer = false;
+                        ((DetailActivity) mActivity).quickLineChange();
+                    });
+        }
+        if (allowSwitchKernel) {
+            builder.append("  |  ")
+                    .append("切换内核")
+                    .setClickSpan(goldColor, false, view -> mController.mPlayerBtn.performClick());
+        }
+        builder.create();
     }
 
     void hideTip() {
@@ -876,9 +979,6 @@ public class PlayFragment extends BaseLazyFragment {
 
     void startPlayUrl(String url, HashMap<String, String> headers) {
         LOG.i("playUrl:" + url);
-        if (autoRetryCount > 0 && url.contains(".m3u8")) {
-            url = "http://home.jundie.top:666/unBom.php?m3u8=" + url;//尝试去bom头再次播放
-        }
         String finalUrl = url;
         if (mActivity == null || !isAdded()) return;
         requireActivity().runOnUiThread(() -> {
@@ -1017,7 +1117,11 @@ public class PlayFragment extends BaseLazyFragment {
                     subtitleCacheKey = info.optString("subtKey", null);
                     String playUrl = info.optString("playUrl", "");
                     String flag = info.optString("flag");
-                    String url = info.getString("url");
+                    String url = info.optString("url", "");
+                    if (TextUtils.isEmpty(url)) {
+                        errorWithRetry("未获取到有效播放地址", false);
+                        return;
+                    }
                     HashMap<String, String> headers = null;
                     webUserAgent = null;
                     webHeaderMap = null;
@@ -1049,8 +1153,7 @@ public class PlayFragment extends BaseLazyFragment {
                     }
                 } catch (Throwable th) {
                     LogUtils.e(th.toString());
-//                        errorWithRetry("获取播放信息错误", true);
-//                        Toast.makeText(mContext, "获取播放信息错误1", Toast.LENGTH_SHORT).show();
+                    errorWithRetry("获取播放信息失败", false);
                 }
             } else {
                 errorWithRetry("获取播放信息错误", true);
@@ -1060,7 +1163,8 @@ public class PlayFragment extends BaseLazyFragment {
     };
 
     public void setData(Bundle bundle) {
-//        mVodInfo = (VodInfo) bundle.getSerializable("VodInfo");
+        retriedSwitchPlayer = false;
+        autoRetryCount = 0;
         mVodInfo = App.getInstance().getVodInfo();
         sourceKey = bundle.getString("sourceKey");
         sourceBean = ApiConfig.get().getSource(sourceKey);
@@ -1083,16 +1187,18 @@ public class PlayFragment extends BaseLazyFragment {
         }
         try {
             if (!mVodPlayerCfg.has("pl")) {
-                mVodPlayerCfg.put("pl", (sourceBean.getPlayerType() == -1) ? (int) Hawk.get(HawkConfig.PLAY_TYPE, 1) : sourceBean.getPlayerType());
+                mVodPlayerCfg.put("pl", (sourceBean.getPlayerType() == -1) ? (int) Hawk.get(HawkConfig.PLAY_TYPE, 2) : sourceBean.getPlayerType());
             }
             if (!mVodPlayerCfg.has("pr")) {
                 mVodPlayerCfg.put("pr", Hawk.get(HawkConfig.PLAY_RENDER, 0));
             }
             if (!mVodPlayerCfg.has("ijk")) {
-                mVodPlayerCfg.put("ijk", Hawk.get(HawkConfig.IJK_CODEC, ""));
+                mVodPlayerCfg.put("ijk", Hawk.get(HawkConfig.IJK_CODEC, "硬解码"));
             }
             if (!mVodPlayerCfg.has("sc")) {
-                mVodPlayerCfg.put("sc", Hawk.get(HawkConfig.PLAY_SCALE, 0));
+                mVodPlayerCfg.put("sc", PlayerHelper.normalizeScaleType(Hawk.get(HawkConfig.PLAY_SCALE, 0)));
+            } else {
+                mVodPlayerCfg.put("sc", PlayerHelper.normalizeScaleType(mVodPlayerCfg.optInt("sc", 0)));
             }
             if (!mVodPlayerCfg.has("sp")) {
                 mVodPlayerCfg.put("sp", 1.0f);
@@ -1230,6 +1336,10 @@ public class PlayFragment extends BaseLazyFragment {
 
     public void play(boolean reset) {
         if (mVodInfo == null) return;
+        if (reset) {
+            retriedSwitchPlayer = false;
+            autoRetryCount = 0;
+        }
         VodInfo.VodSeries vs = mVodInfo.seriesMap.get(mVodInfo.playFlag).get(mVodInfo.playIndex);
         EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_REFRESH, mVodInfo.playIndex));
         EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_REFRESH_NOTIFY, mVodInfo.name + "&&" + vs.name));

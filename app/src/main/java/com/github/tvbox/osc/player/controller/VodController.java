@@ -16,6 +16,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.DiffUtil;
 
 import com.blankj.utilcode.util.ToastUtils;
@@ -112,6 +115,8 @@ public class VodController extends BaseController {
 
     private LinearLayout mLlSpeed;
     TextView mTvSpeedTip;
+    TextView mQuickScaleBtn;
+    TextView mQuickQualityBtn;
     SeekBar mSeekBar;
     TextView mCurrentTime;
     TextView mTotalTime;
@@ -158,6 +163,10 @@ public class VodController extends BaseController {
     int videoPlayState = 0;
     LockRunnable lockRunnable = new LockRunnable();
     private boolean isLock = false;
+    private boolean isFullScreenMode = false;
+    private int mTopBaseLeft, mTopBaseTop, mTopBaseRight, mTopBaseBottom;
+    private int mBottomBaseLeft, mBottomBaseTop, mBottomBaseRight, mBottomBaseBottom;
+    private int mLockBaseRightMargin = 0;
     private ParseAdapter mParseAdapter;
 
     private final SimpleDateFormat mClockFormat = new SimpleDateFormat("HH:mm");
@@ -172,11 +181,18 @@ public class VodController extends BaseController {
                 mPlayLoadNetSpeedRightTop.setText(speed);
                 int[] videoSize = mControlWrapper.getVideoSize();
                 if (videoSize[0] > 0 && videoSize[1] > 0) {
-                    mVideoSize.setText(videoSize[0] + " x " + videoSize[1]);
+                    String label = PlayerHelper.formatResolutionLabel(videoSize[0], videoSize[1]);
+                    mVideoSize.setText(TextUtils.isEmpty(label)
+                            ? (videoSize[0] + " x " + videoSize[1])
+                            : (label + " · " + videoSize[0] + "x" + videoSize[1]));
                 }
             }
-            if (mPlayLoadNetSpeed.getVisibility() == VISIBLE) {
+            boolean buffering = videoPlayState == VideoView.STATE_PREPARING || videoPlayState == VideoView.STATE_BUFFERING;
+            if (buffering && mProgressRoot.getVisibility() == GONE && !TextUtils.isEmpty(speed)) {
                 mPlayLoadNetSpeed.setText(speed);
+                mPlayLoadNetSpeed.setVisibility(VISIBLE);
+            } else {
+                mPlayLoadNetSpeed.setVisibility(GONE);
             }
             mHandler.postDelayed(this, 1000);
         }
@@ -232,6 +248,8 @@ public class VodController extends BaseController {
         mLandscapePortraitBtn = findViewById(R.id.landscape_portrait);
         mIvPlayStatus = findViewById(R.id.play_status);
         mChooseSeries = findViewById(R.id.choose_series);
+        mQuickScaleBtn = findViewById(R.id.btn_scale_quick);
+        mQuickQualityBtn = findViewById(R.id.btn_quality_quick);
         mLockView = findViewById(R.id.iv_lock);
 
         initSubtitleInfo();
@@ -253,6 +271,21 @@ public class VodController extends BaseController {
             }
         });
         View rootView = findViewById(R.id.rootView);
+        mTopBaseLeft = mTopRoot2.getPaddingLeft();
+        mTopBaseTop = mTopRoot2.getPaddingTop();
+        mTopBaseRight = mTopRoot2.getPaddingRight();
+        mTopBaseBottom = mTopRoot2.getPaddingBottom();
+        mBottomBaseLeft = mBottomRoot.getPaddingLeft();
+        mBottomBaseTop = mBottomRoot.getPaddingTop();
+        mBottomBaseRight = mBottomRoot.getPaddingRight();
+        mBottomBaseBottom = mBottomRoot.getPaddingBottom();
+        if (mLockView.getLayoutParams() instanceof MarginLayoutParams) {
+            mLockBaseRightMargin = ((MarginLayoutParams) mLockView.getLayoutParams()).rightMargin;
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, insets) -> {
+            applySafeInsets(insets);
+            return insets;
+        });
         rootView.setOnTouchListener(new OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent event) {
@@ -375,10 +408,7 @@ public class VodController extends BaseController {
             myHandle.removeCallbacks(myRunnable);
             myHandle.postDelayed(myRunnable, dismissTimeOperationBar);
             try {
-                int scaleType = mPlayerConfig.getInt("sc");
-                scaleType++;
-                if (scaleType > 5)
-                    scaleType = 0;
+                int scaleType = PlayerHelper.toggleScaleType(mPlayerConfig.getInt("sc"));
                 mPlayerConfig.put("sc", scaleType);
                 updatePlayerCfgView();
                 listener.updatePlayerCfg();
@@ -387,6 +417,15 @@ public class VodController extends BaseController {
                 e.printStackTrace();
             }
         });
+        if (mQuickScaleBtn != null) {
+            mQuickScaleBtn.setOnClickListener(view -> mPlayerScaleBtn.performClick());
+        }
+        if (mQuickQualityBtn != null) {
+            mQuickQualityBtn.setOnClickListener(view -> {
+                hideBottom();
+                selectVideoQuality();
+            });
+        }
         mPlayerSpeedBtn.setOnClickListener(view -> setSpeed(""));
 
         mPlayerSpeedBtn.setOnLongClickListener(view -> {
@@ -720,11 +759,16 @@ public class VodController extends BaseController {
     void updatePlayerCfgView() {
         try {
             int playerType = mPlayerConfig.getInt("pl");
+            int normalizedScale = PlayerHelper.normalizeScaleType(mPlayerConfig.getInt("sc"));
+            mPlayerConfig.put("sc", normalizedScale);
             mPlayerBtn.setText(PlayerHelper.getPlayerName(playerType));
-            mPlayerScaleBtn.setText(PlayerHelper.getScaleName(mPlayerConfig.getInt("sc")));
             mPlayerIJKBtn.setText(mPlayerConfig.getString("ijk"));
             mPlayerIJKBtn.setVisibility(playerType == 1 ? VISIBLE : GONE);
-            mPlayerScaleBtn.setText(PlayerHelper.getScaleName(mPlayerConfig.getInt("sc")));
+            String scaleName = PlayerHelper.getScaleName(normalizedScale);
+            mPlayerScaleBtn.setText(scaleName);
+            if (mQuickScaleBtn != null) {
+                mQuickScaleBtn.setText(scaleName);
+            }
             mPlayerSpeedBtn.setText("x" + mPlayerConfig.getDouble("sp"));
             mPlayerTimeStartBtn.setText(PlayerUtils.stringForTime(mPlayerConfig.getInt("st") * 1000));
             mPlayerTimeSkipBtn.setText(PlayerUtils.stringForTime(mPlayerConfig.getInt("et") * 1000));
@@ -749,17 +793,73 @@ public class VodController extends BaseController {
      * @param b
      */
     public void changedLandscape(boolean b) {
+        isFullScreenMode = b;
         mPlayTitle1.setSelected(true);
         if (b) {
             mPreBtn.setVisibility(VISIBLE);
             mNextBtn.setVisibility(VISIBLE);
             mChooseSeries.setVisibility(VISIBLE);
+            if (mQuickScaleBtn != null) mQuickScaleBtn.setVisibility(VISIBLE);
+            if (mQuickQualityBtn != null) mQuickQualityBtn.setVisibility(VISIBLE);
             mTopRightDeviceInfo.setVisibility(VISIBLE);
         } else {
             mTopRightDeviceInfo.setVisibility(INVISIBLE);
             mPreBtn.setVisibility(GONE);
             mNextBtn.setVisibility(GONE);
             mChooseSeries.setVisibility(GONE);
+            if (mQuickScaleBtn != null) mQuickScaleBtn.setVisibility(GONE);
+            if (mQuickQualityBtn != null) mQuickQualityBtn.setVisibility(GONE);
+        }
+        View rootView = findViewById(R.id.rootView);
+        if (rootView != null) {
+            WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(rootView);
+            applySafeInsets(rootInsets);
+            ViewCompat.requestApplyInsets(rootView);
+        }
+    }
+
+    private void applySafeInsets(WindowInsetsCompat insets) {
+        if (mTopRoot2 == null || mBottomRoot == null) return;
+        int cutLeft = 0;
+        int cutRight = 0;
+        int cutTop = 0;
+        int cutBottom = 0;
+        if (isFullScreenMode && insets != null) {
+            Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            cutLeft = cutout.left;
+            cutRight = cutout.right;
+            cutTop = cutout.top;
+            cutBottom = cutout.bottom;
+            // 曲面屏/挖孔屏横屏最小水平安全边距，防止控制按钮贴边或被挖孔遮挡
+            int minEdge = (int) (12 * getResources().getDisplayMetrics().density);
+            if (getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+                cutLeft = Math.max(cutLeft, minEdge);
+                cutRight = Math.max(cutRight, minEdge);
+            }
+        }
+        mTopRoot2.setPadding(
+                mTopBaseLeft + cutLeft,
+                mTopBaseTop + cutTop,
+                mTopBaseRight + cutRight,
+                mTopBaseBottom);
+        mBottomRoot.setPadding(
+                mBottomBaseLeft + cutLeft,
+                mBottomBaseTop,
+                mBottomBaseRight + cutRight,
+                mBottomBaseBottom + cutBottom);
+        if (mLockView != null && mLockView.getLayoutParams() instanceof MarginLayoutParams) {
+            MarginLayoutParams lp = (MarginLayoutParams) mLockView.getLayoutParams();
+            int targetRight = mLockBaseRightMargin + cutRight;
+            if (lp.rightMargin != targetRight) {
+                lp.rightMargin = targetRight;
+                mLockView.setLayoutParams(lp);
+            }
+        }
+    }
+
+    public void selectVideoQuality() {
+        if (listener != null) {
+            listener.selectVideoQuality();
         }
     }
 
@@ -783,6 +883,8 @@ public class VodController extends BaseController {
         void selectSubtitle();
 
         void selectAudioTrack();
+
+        void selectVideoQuality();
 
         void toggleFullScreen();
 
@@ -907,16 +1009,20 @@ public class VodController extends BaseController {
         videoPlayState = playState;
         switch (playState) {
             case VideoView.STATE_IDLE:
+                mPlayLoadNetSpeed.setVisibility(GONE);
                 break;
             case VideoView.STATE_PLAYING:
+                mPlayLoadNetSpeed.setVisibility(GONE);
                 initLandscapePortraitBtnInfo();
                 startProgress();
                 mIvPlayStatus.setImageResource(R.drawable.ic_m3_pause);
                 break;
             case VideoView.STATE_PAUSED:
+                mPlayLoadNetSpeed.setVisibility(GONE);
                 mIvPlayStatus.setImageResource(R.drawable.ic_m3_play_arrow);
                 break;
             case VideoView.STATE_ERROR:
+                mPlayLoadNetSpeed.setVisibility(GONE);
                 listener.errReplay();
                 break;
             case VideoView.STATE_PREPARED:
@@ -929,9 +1035,16 @@ public class VodController extends BaseController {
                 break;
             case VideoView.STATE_PREPARING:
             case VideoView.STATE_BUFFERING:
-                if (mProgressRoot.getVisibility() == GONE) mPlayLoadNetSpeed.setVisibility(VISIBLE);
+                String curSpeed = mControlWrapper != null ? PlayerHelper.getDisplaySpeed(mControlWrapper.getTcpSpeed()) : "";
+                if (mProgressRoot.getVisibility() == GONE && !TextUtils.isEmpty(curSpeed)) {
+                    mPlayLoadNetSpeed.setText(curSpeed);
+                    mPlayLoadNetSpeed.setVisibility(VISIBLE);
+                } else {
+                    mPlayLoadNetSpeed.setVisibility(GONE);
+                }
                 break;
             case VideoView.STATE_PLAYBACK_COMPLETED:
+                mPlayLoadNetSpeed.setVisibility(GONE);
                 listener.playNext(true);
                 break;
         }

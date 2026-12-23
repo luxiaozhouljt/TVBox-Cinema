@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!--启动窗背景: 中性色不与壁纸动态取色打架(启动发生在进程起跑前, 无法用运行时取色)-->
-    <color name="launch_bg">#FFFFFF</color>
+    <!--启动窗背景: 暗黑影院曜石底色，冷启动零白屏-->
+    <color name="launch_bg">#090B10</color>
 
 
     <!--应用的主要色调,actionBar默认使用该颜色,Toolbar导航栏的底色-->
@@ -12,29 +12,29 @@
     <!--    默认window窗口(activity)背景颜色-->
     <color name="windowBackground">@color/md_background</color>
 
-    <color name="bg_gray">#f7f7f7</color>
-    <color name="gray_darker">#7f7b79</color>
+    <color name="bg_gray">#121620</color>
+    <color name="gray_darker">#9AA3B5</color>
     <!--    深灰点击透明度-->
-    <color name="gray_darker_press_alpha">#3C808080</color>
+    <color name="gray_darker_press_alpha">#3CFFFFFF</color>
 
     <!--    通用颜色-->
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
-    <color name="text_foreground">#050505</color>
-    <color name="text_sub_foreground">#787878</color>
-    <color name="light_gray_color">#e6e6e6</color>
+    <color name="text_foreground">#F2F4F8</color>
+    <color name="text_sub_foreground">#9AA3B5</color>
+    <color name="light_gray_color">#222938</color>
     <!--    警示黄色-->
-    <color name="warn">#ffcb6b</color>
-    <color name="red">#ff4444</color>
+    <color name="warn">#E5A93B</color>
+    <color name="red">#EF5350</color>
 
-    <color name="disable_text">#b3b3b3</color>
+    <color name="disable_text">#6B7487</color>
 
     <!--    带点透明度(e6 90/100不透明)的pop-->
-    <color name="bg_popup">#FFFFFF</color>
+    <color name="bg_popup">#171C28</color>
 
     <!--    制定颜色-->
     <!--    页面背景色,activity.fragment等-->
-    <color name="bg_page">#000000</color>
+    <color name="bg_page">#090B10</color>
     <!--    不可用灰色颜色-->
     <color name="disable_gray">#cccccc</color>
 
