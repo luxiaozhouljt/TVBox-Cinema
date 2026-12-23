@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.os.CountDownTimer;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -60,6 +61,8 @@ import com.github.tvbox.osc.util.FastClickCheckUtil;
 import com.github.tvbox.osc.util.HawkConfig;
 import com.github.tvbox.osc.util.live.TxtSubscribe;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.lxj.xpopup.XPopup;
 import com.lxj.xpopup.core.BasePopupView;
 import com.lxj.xpopup.enums.PopupPosition;
@@ -67,14 +70,22 @@ import com.orhanobut.hawk.Hawk;
 import com.owen.tvrecyclerview.widget.TvRecyclerView;
 import com.owen.tvrecyclerview.widget.V7LinearLayoutManager;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Hashtable;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import xyz.doikki.videocontroller.component.LiveControlView;
 import xyz.doikki.videoplayer.player.VideoView;
@@ -199,9 +210,11 @@ public class LiveFragment extends BaseLazyFragment {
         currentLiveChannelItem = null;
         liveChannelGroupList.clear();
         if (liveChannelGroupAdapter != null) {
+            liveChannelGroupAdapter.setSelectedGroupIndex(-1);
             liveChannelGroupAdapter.setNewData(new ArrayList<>());
         }
         if (liveChannelItemAdapter != null) {
+            liveChannelItemAdapter.setSelectedChannelIndex(-1);
             liveChannelItemAdapter.setNewData(new ArrayList<>());
         }
         initLiveChannelList();
@@ -482,10 +495,36 @@ public class LiveFragment extends BaseLazyFragment {
         }
         showBottomEpg();
 
-        mVideoView.setUrl(currentLiveChannelItem.getUrl());
+        setLiveVideoUrlWithHeaders(currentLiveChannelItem.getUrl());
         // showChannelInfo();
         mVideoView.start();
         return true;
+    }
+
+    /** 兼容 Kodi / M3U #EXTVLCOPT 附加请求头语法：url|User-Agent=...&Referer=... */
+    private void setLiveVideoUrlWithHeaders(String rawUrl) {
+        if (TextUtils.isEmpty(rawUrl)) return;
+        int pipeIdx = rawUrl.indexOf('|');
+        if (pipeIdx > 0 && pipeIdx < rawUrl.length() - 1) {
+            String cleanUrl = rawUrl.substring(0, pipeIdx).trim();
+            String headerPart = rawUrl.substring(pipeIdx + 1).trim();
+            Map<String, String> headers = new HashMap<>();
+            for (String pair : headerPart.split("&")) {
+                int eq = pair.indexOf('=');
+                if (eq > 0 && eq < pair.length() - 1) {
+                    String k = pair.substring(0, eq).trim();
+                    String v = pair.substring(eq + 1).trim();
+                    if (!k.isEmpty() && !v.isEmpty()) {
+                        headers.put(k, v);
+                    }
+                }
+            }
+            if (!headers.isEmpty()) {
+                mVideoView.setUrl(cleanUrl, headers);
+                return;
+            }
+        }
+        mVideoView.setUrl(rawUrl);
     }
 
     private void playNext() {
@@ -876,6 +915,11 @@ public class LiveFragment extends BaseLazyFragment {
             list = new ArrayList<>(all);
         }
         if (list.isEmpty()) {
+            String customLiveUrl = Hawk.get(HawkConfig.LIVE_URL, "").trim();
+            if (!TextUtils.isEmpty(customLiveUrl)) {
+                loadDirectLiveUrl(customLiveUrl);
+                return;
+            }
             Toast.makeText(App.getInstance(), "频道列表为空", Toast.LENGTH_SHORT).show();
             showEmpty();
             return;
@@ -895,36 +939,114 @@ public class LiveFragment extends BaseLazyFragment {
         String extUrl = url;
         try {
             Uri parsedUrl = Uri.parse(url);
-            extUrl = new String(Base64.decode(parsedUrl.getQueryParameter("ext"), Base64.DEFAULT | Base64.URL_SAFE | Base64.NO_WRAP), "UTF-8");
+            String extParam = parsedUrl.getQueryParameter("ext");
+            if (TextUtils.isEmpty(extParam)) {
+                Toast.makeText(App.getInstance(), "频道列表为空", Toast.LENGTH_SHORT).show();
+                showEmpty();
+                return;
+            }
+            extUrl = new String(Base64.decode(extParam, Base64.DEFAULT | Base64.URL_SAFE | Base64.NO_WRAP), StandardCharsets.UTF_8);
         } catch (Throwable th) {
             Toast.makeText(App.getInstance(), "频道列表为空", Toast.LENGTH_SHORT).show();
             showEmpty();
             return;
         }
-        showLoading();
-        //复用下载模块的限时取文本方法(后台线程,完成后回主线程),等价原 OkGo 异步回调
-        final String fetchUrl = extUrl;
-        new Thread(() -> {
-            final String body = PlayUrlResolver.fetchText(fetchUrl);
-            mHandler.post(() -> applyProxyLives(body));
-        }, "live-proxy-load").start();
+        loadDirectLiveUrl(extUrl);
     }
 
-    private void applyProxyLives(String bodyText) {
-        if (bodyText == null) {
+    private void loadDirectLiveUrl(String extUrl) {
+        if (TextUtils.isEmpty(extUrl)) {
             Toast.makeText(App.getInstance(), "频道列表为空", Toast.LENGTH_SHORT).show();
             showEmpty();
             return;
         }
-        JsonArray livesArray;
-        LinkedHashMap<String, LinkedHashMap<String, ArrayList<String>>> linkedHashMap = new LinkedHashMap<>();
-        TxtSubscribe.parse(linkedHashMap, bodyText);
-        livesArray = TxtSubscribe.live2JsonArray(linkedHashMap);
+        showLoading();
+        final String fetchUrl = extUrl.trim();
+        new Thread(() -> {
+            final String body = fetchLiveSourceText(fetchUrl);
+            mHandler.post(() -> applyProxyLives(body));
+        }, "live-proxy-load").start();
+    }
+
+    private String fetchLiveSourceText(String url) {
+        try {
+            if (url.startsWith("assets://")) {
+                String path = url.substring("assets://".length());
+                try (InputStream is = App.getInstance().getAssets().open(path)) {
+                    return readStreamUtf8(is);
+                }
+            }
+            if (url.startsWith("file://") || url.startsWith("/")) {
+                String path = url.startsWith("file://") ? url.substring("file://".length()) : url;
+                File file = new File(path);
+                if (file.exists() && file.isFile()) {
+                    try (InputStream is = new FileInputStream(file)) {
+                        return readStreamUtf8(is);
+                    }
+                }
+                return null;
+            }
+            if (url.startsWith("clan://localhost/")) {
+                String path = "/storage/emulated/0/" + url.substring("clan://localhost/".length());
+                File file = new File(path);
+                if (file.exists() && file.isFile()) {
+                    try (InputStream is = new FileInputStream(file)) {
+                        return readStreamUtf8(is);
+                    }
+                }
+            }
+            return PlayUrlResolver.fetchText(url);
+        } catch (Throwable th) {
+            th.printStackTrace();
+            return null;
+        }
+    }
+
+    private String readStreamUtf8(InputStream is) throws Exception {
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append('\n');
+            }
+        }
+        return sb.toString();
+    }
+
+    private void applyProxyLives(String bodyText) {
+        if (bodyText == null || bodyText.trim().isEmpty()) {
+            Toast.makeText(App.getInstance(), "直播源加载失败或内容为空", Toast.LENGTH_SHORT).show();
+            showEmpty();
+            return;
+        }
+        String trimmed = bodyText.trim();
+        if (!trimmed.isEmpty() && trimmed.charAt(0) == '\uFEFF') {
+            trimmed = trimmed.substring(1).trim();
+        }
+        JsonArray livesArray = null;
+        if (trimmed.startsWith("[")) {
+            try {
+                JsonElement el = JsonParser.parseString(trimmed);
+                if (el != null && el.isJsonArray()) {
+                    livesArray = el.getAsJsonArray();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (livesArray == null) {
+            String m3uEpg = TxtSubscribe.extractEpgUrl(trimmed);
+            if (!TextUtils.isEmpty(m3uEpg) && TextUtils.isEmpty(Hawk.get(HawkConfig.EPG_URL, ""))) {
+                epgStringAddress = m3uEpg;
+            }
+            LinkedHashMap<String, LinkedHashMap<String, ArrayList<String>>> linkedHashMap = new LinkedHashMap<>();
+            TxtSubscribe.parse(linkedHashMap, trimmed);
+            livesArray = TxtSubscribe.live2JsonArray(linkedHashMap);
+        }
 
         ApiConfig.get().loadLives(livesArray);
         List<LiveChannelGroup> list = ApiConfig.get().getChannelGroupList();
         if (list.isEmpty()) {
-            Toast.makeText(App.getInstance(), "频道列表为空", Toast.LENGTH_SHORT).show();
+            Toast.makeText(App.getInstance(), "未解析到有效直播频道（支持 M3U/M3U8/TXT/JSON）", Toast.LENGTH_SHORT).show();
             showEmpty();
             return;
         }

@@ -470,121 +470,79 @@ public class ApiConfig {
         }
         // 直播源
         liveChannelGroupList.clear();           //修复从后台切换重复加载频道列表
-        String liveURL = Hawk.get(HawkConfig.LIVE_URL, "");
-        //String epgURL  = Hawk.get(HawkConfig.EPG_URL, "");
+        String liveURL = Hawk.get(HawkConfig.LIVE_URL, "").trim();
 
         String liveURL_final = null;
         try {
-            if (infoJson.has("lives") && infoJson.get("lives").getAsJsonArray() != null) {
-                JsonObject livesOBJ = infoJson.get("lives").getAsJsonArray().get(0).getAsJsonObject();
-                String lives = livesOBJ.toString();
-                int index = lives.indexOf("proxy://");
-                if (index != -1) {
-                    int endIndex = lives.lastIndexOf("\"");
-                    String url = lives.substring(index, endIndex);
-                    url = DefaultConfig.checkReplaceProxy(url);
+            if (!StringUtils.isBlank(liveURL)) {
+                // 用户在设置中显式配置了自定义直播源（支持 M3U/M3U8/TXT/JSON），优先于订阅内自带直播源
+                liveURL_final = liveURL;
+                if (liveURL_final.startsWith("clan://")) {
+                    liveURL_final = clanContentFix(clanToAddress(apiUrl), liveURL_final);
+                }
+                putLiveHistory(liveURL_final);
+            } else if (infoJson.has("lives") && infoJson.get("lives").isJsonArray()) {
+                JsonArray livesArr = infoJson.get("lives").getAsJsonArray();
+                if (livesArr.size() > 0 && livesArr.get(0).isJsonObject()) {
+                    JsonObject livesOBJ = livesArr.get(0).getAsJsonObject();
+                    String lives = livesOBJ.toString();
+                    int index = lives.indexOf("proxy://");
+                    if (index != -1) {
+                        int endIndex = lives.lastIndexOf("\"");
+                        String url = lives.substring(index, endIndex);
+                        url = DefaultConfig.checkReplaceProxy(url);
 
-                    //clan
-                    String extUrl = Uri.parse(url).getQueryParameter("ext");
-                    if (extUrl != null && !extUrl.isEmpty()) {
-                        String extUrlFix;
-                        if (extUrl.startsWith("http") || extUrl.startsWith("clan://")) {
-                            extUrlFix = extUrl;
-                        } else {
-                            extUrlFix = new String(Base64.decode(extUrl, Base64.DEFAULT | Base64.URL_SAFE | Base64.NO_WRAP), "UTF-8");
+                        String extUrl = Uri.parse(url).getQueryParameter("ext");
+                        if (extUrl != null && !extUrl.isEmpty()) {
+                            String extUrlFix;
+                            if (extUrl.startsWith("http") || extUrl.startsWith("clan://")) {
+                                extUrlFix = extUrl;
+                            } else {
+                                extUrlFix = new String(Base64.decode(extUrl, Base64.DEFAULT | Base64.URL_SAFE | Base64.NO_WRAP), StandardCharsets.UTF_8);
+                            }
+                            if (extUrlFix.startsWith("clan://")) {
+                                extUrlFix = clanContentFix(clanToAddress(apiUrl), extUrlFix);
+                            }
+                            putLiveHistory(extUrlFix);
+                            liveURL_final = extUrlFix;
                         }
-                        if (extUrlFix.startsWith("clan://")) {
-                            extUrlFix = clanContentFix(clanToAddress(apiUrl), extUrlFix);
-                        }
 
-                        // takagen99: Capture Live URL into Config
-                        System.out.println("Live URL :" + extUrlFix);
-                        putLiveHistory(extUrlFix);
-                        // Overwrite with Live URL from Settings
-                        if (!StringUtils.isBlank(liveURL)) {
-                            extUrlFix = liveURL;
-                        }
-
-                        // Final Live URL
-                        liveURL_final = extUrlFix;
-
-//                    // Encoding the Live URL
-//                    extUrlFix = Base64.encodeToString(extUrlFix.getBytes("UTF-8"), Base64.DEFAULT | Base64.URL_SAFE | Base64.NO_WRAP);
-//                    url = url.replace(extUrl, extUrlFix);
-                    }
-
-                    // takagen99 : Getting EPG URL from File Config & put into Settings
-                    if (livesOBJ.has("epg")) {
-                        String epg = livesOBJ.get("epg").getAsString();
-                        System.out.println("EPG URL :" + epg);
-                        //putEPGHistory(epg);
-                        // Overwrite with EPG URL from Settings
-                        //if (StringUtils.isBlank(epgURL)) {
+                        if (livesOBJ.has("epg")) {
+                            String epg = livesOBJ.get("epg").getAsString();
                             Hawk.put(HawkConfig.EPG_URL, epg);
-//                        } else {
-//                            Hawk.put(HawkConfig.EPG_URL, epgURL);
-//                        }
-                    }
-
-//                // Populate Live Channel Listing
-//                LiveChannelGroup liveChannelGroup = new LiveChannelGroup();
-//                liveChannelGroup.setGroupName(url);
-//                liveChannelGroupList.add(liveChannelGroup);
-
-                } else {
-
-                    // if FongMi Live URL Formatting exists
-                    if (!lives.contains("type")) {
-                        loadLives(infoJson.get("lives").getAsJsonArray());
-                    } else {
-                        JsonObject fengMiLives = infoJson.get("lives").getAsJsonArray().get(0).getAsJsonObject();
-                        String type = fengMiLives.get("type").getAsString();
-                        if (type.equals("0")) {
-                            String url = fengMiLives.get("url").getAsString();
-
-                            // takagen99 : Getting EPG URL from File Config & put into Settings
-                            if (fengMiLives.has("epg")) {
-                                String epg = fengMiLives.get("epg").getAsString();
-                                System.out.println("EPG URL :" + epg);
-                                //putEPGHistory(epg);
-                                // Overwrite with EPG URL from Settings
-                                //if (StringUtils.isBlank(epgURL)) {
-                                    Hawk.put(HawkConfig.EPG_URL, epg);
-//                                } else {
-//                                    Hawk.put(HawkConfig.EPG_URL, epgURL);
-//                                }
+                        }
+                    } else if (!livesOBJ.has("type") && livesOBJ.has("channels")) {
+                        // 直接内联的 JSON 频道分组列表
+                        loadLives(livesArr);
+                    } else if (livesOBJ.has("url")) {
+                        // FongMi / TVBox 标准 lives 项：兼容 type=0 (txt/m3u) 与 type=1 (json) 以及外部地址
+                        if (livesOBJ.has("epg")) {
+                            Hawk.put(HawkConfig.EPG_URL, livesOBJ.get("epg").getAsString());
+                        }
+                        String url = livesOBJ.get("url").getAsString().trim();
+                        if (url.startsWith("./") && apiUrl != null && apiUrl.startsWith("http")) {
+                            int slash = apiUrl.lastIndexOf('/');
+                            if (slash > 0) {
+                                url = apiUrl.substring(0, slash + 1) + url.substring(2);
                             }
-
-                            if (url.startsWith("http")) {
-                                // takagen99: Capture Live URL into Settings
-                                System.out.println("Live URL :" + url);
-                                putLiveHistory(url);
-                                // Overwrite with Live URL from Settings
-                                if (!StringUtils.isBlank(liveURL)) {
-                                    url = liveURL;
-                                }
-
-                                // Final Live URL
-                                liveURL_final = url;
-
-//                            url = Base64.encodeToString(url.getBytes("UTF-8"), Base64.DEFAULT | Base64.URL_SAFE | Base64.NO_WRAP);
-                            }
+                        } else if (url.startsWith("clan://")) {
+                            url = clanContentFix(clanToAddress(apiUrl), url);
+                        }
+                        if (!TextUtils.isEmpty(url)) {
+                            putLiveHistory(url);
+                            liveURL_final = url;
                         }
                     }
                 }
-
-                // takagen99: Load Live Channel from settings URL (WIP)
-                if (StringUtils.isBlank(liveURL_final)) {
-                    liveURL_final = liveURL;
-                }
-                liveURL_final = Base64.encodeToString(liveURL_final.getBytes("UTF-8"), Base64.DEFAULT | Base64.URL_SAFE | Base64.NO_WRAP);
-                liveURL_final = "http://127.0.0.1:9978/proxy?do=live&type=txt&ext=" + liveURL_final;
-                LiveChannelGroup liveChannelGroup = new LiveChannelGroup();
-                liveChannelGroup.setGroupName(liveURL_final);
-                liveChannelGroupList.add(liveChannelGroup);
             }
 
-
+            if (!StringUtils.isBlank(liveURL_final)) {
+                String encoded = Base64.encodeToString(liveURL_final.getBytes(StandardCharsets.UTF_8), Base64.DEFAULT | Base64.URL_SAFE | Base64.NO_WRAP);
+                String proxyUrl = "http://127.0.0.1:9978/proxy?do=live&type=txt&ext=" + encoded;
+                LiveChannelGroup liveChannelGroup = new LiveChannelGroup();
+                liveChannelGroup.setGroupName(proxyUrl);
+                liveChannelGroupList.add(liveChannelGroup);
+            }
         } catch (Throwable th) {
             th.printStackTrace();
         }

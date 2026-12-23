@@ -63,6 +63,7 @@ data class SettingCinemaUiState(
     val homeRecName: String = "站点推荐",
     val historyNumName: String = "70条",
     val privateBrowsing: Boolean = false,
+    val liveApiStatus: String = "跟随订阅",
     val dnsName: String = "System",
     val wifiOnlyDownload: Boolean = false,
     val choiceSheet: SettingChoiceSheetState? = null
@@ -200,6 +201,9 @@ fun SettingCinemaScreen(
                     CinemaMenuRow(
                         icon = CinemaIcons.LiveTv,
                         title = "自定义直播源地址",
+                        subtitle = "支持 M3U / M3U8 / TXT / JSON 网络或本地地址",
+                        trailingText = state.liveApiStatus,
+                        trailingHighlight = state.liveApiStatus == "已自定义",
                         onClick = onEditLiveApi
                     )
                     CinemaMenuRow(

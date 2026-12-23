@@ -45,7 +45,7 @@
             android:layout_height="wrap_content"
             android:background="@null"
             android:layout_marginTop="10dp"
-            android:hint="清空则跟随订阅"
+            android:hint="支持 M3U / M3U8 / TXT / JSON，清空则跟随订阅"
             android:ellipsize="middle"
             android:singleLine="true"
             android:textColor="?attr/colorOnSurface"

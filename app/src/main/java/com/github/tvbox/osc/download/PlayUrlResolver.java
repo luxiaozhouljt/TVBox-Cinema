@@ -181,16 +181,18 @@ public class PlayUrlResolver {
 
     public static String fetchText(String url) {
         try {
-            // 扩展源接口同样限时,防止解析阶段被黑洞连接卡死
+            // 扩展源与直播列表接口限时,防止解析阶段被黑洞连接卡死
             okhttp3.OkHttpClient client = com.github.tvbox.osc.util.OkGoHelper.getDefaultClient().newBuilder()
                     .callTimeout(30, TimeUnit.SECONDS).build();
-            okhttp3.Request request = new okhttp3.Request.Builder().url(url).build();
-            okhttp3.Response response = client.newCall(request).execute();
-            android.util.Log.d("DownloadTask", "resolve fetchText " + url + " -> HTTP " + response.code());
-            if (response.body() == null) return null;
-            String body = response.body().string();
-            response.close();
-            return body;
+            okhttp3.Request request = new okhttp3.Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36")
+                    .build();
+            try (okhttp3.Response response = client.newCall(request).execute()) {
+                android.util.Log.d("DownloadTask", "resolve fetchText " + url + " -> HTTP " + response.code());
+                if (!response.isSuccessful() || response.body() == null) return null;
+                return response.body().string();
+            }
         } catch (Throwable th) {
             // 记录真实失败原因(DNS/连接/超时等),否则上层只能看到"返回为空"
             android.util.Log.w("DownloadTask", "resolve fetchText " + url + " failed: " + th, th);

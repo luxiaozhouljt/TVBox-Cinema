@@ -25,6 +25,8 @@ import com.hjq.permissions.OnPermissionCallback
 import com.hjq.permissions.Permission
 import com.hjq.permissions.XXPermissions
 import com.lxj.xpopup.XPopup
+import com.lxj.xpopup.core.BasePopupView
+import com.lxj.xpopup.interfaces.SimpleCallback
 import com.orhanobut.hawk.Hawk
 import okhttp3.HttpUrl
 import tv.danmaku.ijk.media.player.IjkMediaPlayer
@@ -71,6 +73,11 @@ class SettingActivity : BaseVbActivity<ActivitySettingBinding>() {
                     onEditLiveApi = {
                         XPopup.Builder(mContext)
                             .autoFocusEditText(false)
+                            .setPopupCallback(object : SimpleCallback() {
+                                override fun onDismiss(popupView: BasePopupView?) {
+                                    syncState()
+                                }
+                            })
                             .asCustom(LiveApiDialog(this))
                             .show()
                     },
@@ -105,6 +112,7 @@ class SettingActivity : BaseVbActivity<ActivitySettingBinding>() {
             homeRecName = getHomeRecName(normalizeHomeRec(Hawk.get(HawkConfig.HOME_REC, 1))),
             historyNumName = HistoryHelper.getHistoryNumName(Hawk.get(HawkConfig.HISTORY_NUM, 2)),
             privateBrowsing = Hawk.get(HawkConfig.PRIVATE_BROWSING, false),
+            liveApiStatus = if (Hawk.get(HawkConfig.LIVE_URL, "").trim().isNotEmpty()) "已自定义" else "跟随订阅",
             dnsName = OkGoHelper.dnsHttpsList[dnsIdx],
             wifiOnlyDownload = Hawk.get(HawkConfig.DOWNLOAD_WIFI_ONLY, false)
         )
