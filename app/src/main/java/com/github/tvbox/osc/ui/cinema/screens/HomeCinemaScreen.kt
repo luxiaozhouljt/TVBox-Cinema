@@ -37,15 +37,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.MovieFilter
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Subscriptions
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -78,6 +73,7 @@ import com.github.tvbox.osc.bean.SourceBean
 import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.ui.cinema.components.CinemaEmptyState
 import com.github.tvbox.osc.ui.cinema.components.CinemaGlassPill
+import com.github.tvbox.osc.ui.cinema.components.CinemaIcons
 import com.github.tvbox.osc.ui.cinema.components.CinemaPillChip
 import com.github.tvbox.osc.ui.cinema.components.CinemaPosterCard
 import com.github.tvbox.osc.ui.cinema.components.CinemaPosterImage
@@ -214,7 +210,7 @@ fun HomeCinemaScreen(
                     CinemaPillChip(
                         label = label,
                         selected = activeFilterCount > 0,
-                        leadingIcon = Icons.Rounded.Tune,
+                        leadingIcon = CinemaIcons.Tune,
                         onClick = onOpenFilter,
                         modifier = Modifier.padding(end = 14.dp, start = 6.dp)
                     )
@@ -241,7 +237,7 @@ fun HomeCinemaScreen(
 
                 !state.bootError.isNullOrBlank() && state.tabs.isEmpty() -> {
                     CinemaEmptyState(
-                        icon = Icons.Rounded.ErrorOutline,
+                        icon = CinemaIcons.ErrorOutline,
                         title = "片源加载失败",
                         subtitle = state.bootError,
                         actionLabel = "重试加载",
@@ -251,7 +247,7 @@ fun HomeCinemaScreen(
 
                 activeTab == null -> {
                     CinemaEmptyState(
-                        icon = Icons.Rounded.MovieFilter,
+                        icon = CinemaIcons.MovieFilter,
                         title = "暂无可用影视源",
                         subtitle = "可在「订阅管理」切换或导入新的 TVBox 源",
                         actionLabel = "管理订阅",
@@ -272,14 +268,16 @@ fun HomeCinemaScreen(
 
                 else -> {
                     val feed = state.categoryFeeds[activeTab.id] ?: CategoryFeedState(isLoading = true)
-                    CategoryGridFeed(
-                        sortData = activeTab,
-                        feed = feed,
-                        onLoadMore = { onLoadMoreCategory(activeTab) },
-                        onRetry = { onRetryCategory(activeTab) },
-                        onClickVideo = onClickVideo,
-                        onLongClickVideo = onLongClickVideo
-                    )
+                    key(activeTab.id, state.filterRevision) {
+                        CategoryGridFeed(
+                            sortData = activeTab,
+                            feed = feed,
+                            onLoadMore = { onLoadMoreCategory(activeTab) },
+                            onRetry = { onRetryCategory(activeTab) },
+                            onClickVideo = onClickVideo,
+                            onLongClickVideo = onLongClickVideo
+                        )
+                    }
                 }
             }
         }
@@ -313,7 +311,7 @@ fun HomeCinemaScreen(
                     )
                     CinemaGlassPill(
                         text = "订阅管理",
-                        leadingIcon = Icons.Rounded.Subscriptions,
+                        leadingIcon = CinemaIcons.Subscriptions,
                         onClick = {
                             onDismissSiteSwitch()
                             onOpenSubscriptions()
@@ -323,7 +321,7 @@ fun HomeCinemaScreen(
                 Spacer(Modifier.height(14.dp))
                 if (state.availableSites.isEmpty()) {
                     CinemaEmptyState(
-                        icon = Icons.Rounded.Subscriptions,
+                        icon = CinemaIcons.Subscriptions,
                         title = "暂无可选站点",
                         actionLabel = "去订阅管理",
                         onAction = {
@@ -402,7 +400,7 @@ private fun FeaturedHomeFeed(
 ) {
     if (featuredVideos.isEmpty() && continueWatching.isEmpty()) {
         CinemaEmptyState(
-            icon = Icons.Rounded.MovieFilter,
+            icon = CinemaIcons.MovieFilter,
             title = "暂无推荐影片",
             subtitle = "可切换顶部分类标签浏览或刷新当前片源",
             actionLabel = "刷新片源",
@@ -720,7 +718,7 @@ private fun CategoryGridFeed(
 
         feed.videos.isEmpty() -> {
             CinemaEmptyState(
-                icon = Icons.Rounded.MovieFilter,
+                icon = CinemaIcons.MovieFilter,
                 title = "该分类暂无匹配内容",
                 subtitle = feed.errorMsg ?: "可尝试清空筛选条件或刷新列表",
                 actionLabel = "重新加载",

@@ -36,6 +36,7 @@ import com.github.tvbox.osc.util.DefaultConfig
 import com.github.tvbox.osc.util.HawkConfig
 import com.github.tvbox.osc.util.HeavyTaskUtil
 import com.github.tvbox.osc.viewmodel.SourceViewModel
+import com.lzy.okgo.OkGo
 import com.orhanobut.hawk.Hawk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -51,9 +52,11 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
     private var jarInitOk = false
     var onlyConfigChanged = false
 
-    /** 记录当前正在加载列表的分类 ID，防止并发切分类串数据 */
-    private var pendingListCategoryId: String? = null
+    /** 为每个分类维护最新请求序号，彻底杜绝并发切分类或改筛选串数据 */
+    private var nextListToken = 0
+    private val categoryRequestTokens = HashMap<String, Int>()
     private val folderStacks = HashMap<Int, ArrayDeque<Pair<String, String?>>>()
+    private var notifyLiveOnConfigSuccess = false
 
     override fun init() {
         ControlManager.get().startServer()
@@ -137,22 +140,26 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
             }
         }
 
-        sourceViewModel?.listResult?.observe(viewLifecycleOwner) { absXml: AbsXml? ->
-            val targetId = pendingListCategoryId ?: return@observe
-            val feeds = uiState.value.categoryFeeds.toMutableMap()
-            val current = feeds[targetId] ?: CategoryFeedState()
-            val newVideos = absXml?.movie?.videoList ?: emptyList()
-            val pageCount = absXml?.movie?.pagecount ?: 1
-
-            val merged = if (current.page <= 1) {
-                newVideos
-            } else {
-                current.videos + newVideos
+        sourceViewModel?.taggedListResult?.observe(viewLifecycleOwner) { resp ->
+            if (resp == null) return@observe
+            val expectedToken = categoryRequestTokens[resp.categoryId]
+            if (expectedToken == null || expectedToken != resp.requestToken) {
+                return@observe
             }
-            feeds[targetId] = current.copy(
+            val feeds = uiState.value.categoryFeeds.toMutableMap()
+            val current = feeds[resp.categoryId] ?: CategoryFeedState()
+            val newVideos = resp.data?.movie?.videoList ?: emptyList()
+            val pageCount = resp.data?.movie?.pagecount ?: resp.page
+
+            val merged = if (resp.page <= 1) {
+                newVideos.distinctBy { "${it.sourceKey}_${it.id}_${it.name}" }
+            } else {
+                (current.videos + newVideos).distinctBy { "${it.sourceKey}_${it.id}_${it.name}" }
+            }
+            feeds[resp.categoryId] = current.copy(
                 videos = merged,
-                page = current.page + 1,
-                maxPage = pageCount.coerceAtLeast(current.page),
+                page = resp.page + 1,
+                maxPage = pageCount.coerceAtLeast(resp.page),
                 isLoading = false,
                 isLoadingMore = false,
                 hasLoaded = true,
@@ -197,6 +204,10 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
                 dataInitOk = true
                 if (ApiConfig.get().spider.isNullOrEmpty()) {
                     jarInitOk = true
+                }
+                if (notifyLiveOnConfigSuccess) {
+                    notifyLiveOnConfigSuccess = false
+                    mHandler.post { (mActivity as? MainActivity)?.notifyLiveSourceDirty() }
                 }
                 mHandler.postDelayed({ initData() }, 40)
             }
@@ -294,19 +305,21 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
     }
 
     private fun loadCategoryPage(sortData: MovieSort.SortData, reset: Boolean) {
+        val catId = sortData.id ?: return
         val feeds = uiState.value.categoryFeeds.toMutableMap()
-        val prev = feeds[sortData.id] ?: CategoryFeedState()
+        val prev = feeds[catId] ?: CategoryFeedState()
         val nextPage = if (reset) 1 else prev.page
         if (!reset && (prev.isLoadingMore || nextPage > prev.maxPage)) return
 
-        pendingListCategoryId = sortData.id
-        feeds[sortData.id] = if (reset) {
+        val token = ++nextListToken
+        categoryRequestTokens[catId] = token
+        feeds[catId] = if (reset) {
             CategoryFeedState(page = 1, maxPage = 1, isLoading = true, isLoadingMore = false)
         } else {
             prev.copy(isLoadingMore = true)
         }
         uiState.value = uiState.value.copy(categoryFeeds = feeds)
-        sourceViewModel?.getList(sortData, nextPage)
+        sourceViewModel?.getListForCategory(sortData, nextPage, token)
     }
 
     private fun handleVideoClick(video: Movie.Video) {
@@ -369,7 +382,8 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
      */
     fun reloadSources(reloadFullConfig: Boolean) {
         mHandler.removeCallbacksAndMessages(null)
-        pendingListCategoryId = null
+        OkGo.getInstance().cancelTag("home_cat_list")
+        categoryRequestTokens.clear()
         folderStacks.clear()
         val home = ApiConfig.get().homeSourceBean
         uiState.value = uiState.value.copy(
@@ -385,6 +399,7 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
             showFilterSheet = false
         )
         if (reloadFullConfig || !dataInitOk || !jarInitOk) {
+            notifyLiveOnConfigSuccess = reloadFullConfig
             dataInitOk = false
             jarInitOk = false
             onlyConfigChanged = false
@@ -426,12 +441,14 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
         return false
     }
 
-    override fun onPause() {
-        super.onPause()
+    override fun onDestroyView() {
         mHandler.removeCallbacksAndMessages(null)
+        OkGo.getInstance().cancelTag("home_cat_list")
+        super.onDestroyView()
     }
 
     override fun onDestroy() {
+        mHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
         ControlManager.get().stopServer()
     }

@@ -37,7 +37,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -146,7 +145,7 @@ fun CinemaPosterImage(
                 modifier = Modifier.padding(10.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Movie,
+                    imageVector = CinemaIcons.Movie,
                     contentDescription = null,
                     tint = CinemaTokens.TextMuted.copy(alpha = 0.55f),
                     modifier = Modifier.size(26.dp)

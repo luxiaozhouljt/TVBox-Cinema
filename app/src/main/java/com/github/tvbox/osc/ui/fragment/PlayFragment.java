@@ -1156,8 +1156,7 @@ public class PlayFragment extends BaseLazyFragment {
                     errorWithRetry("获取播放信息失败", false);
                 }
             } else {
-                errorWithRetry("获取播放信息错误", true);
-//                    Toast.makeText(mContext, "获取播放信息错误", Toast.LENGTH_SHORT).show();
+                errorWithRetry("获取播放信息错误", false);
             }
         }
     };

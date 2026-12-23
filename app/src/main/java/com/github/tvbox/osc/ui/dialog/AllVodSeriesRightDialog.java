@@ -27,7 +27,11 @@ public class AllVodSeriesRightDialog extends DrawerPopupView {
 
     @NonNull
     private final DetailActivity mDetailActivity;
-    private boolean reverseHint = false;
+    private TextView mTvTitle;
+    private TextView mTvSort;
+    private RecyclerView mRvSeries;
+    private GridLayoutManager mGridLayoutManager;
+    private GridSpacingItemDecoration mSpacingDecoration;
 
     public AllVodSeriesRightDialog(@NonNull @NotNull Context context) {
         super(context);
@@ -57,37 +61,71 @@ public class AllVodSeriesRightDialog extends DrawerPopupView {
             }
         }
 
-        TextView tvTitle = findViewById(R.id.tvSeriesTitle);
-        TextView tvSort = findViewById(R.id.tvSort);
+        mTvTitle = findViewById(R.id.tvSeriesTitle);
+        mTvSort = findViewById(R.id.tvSort);
+        mRvSeries = findViewById(R.id.rv);
 
-        if (mDetailActivity.seriesAdapter != null) {
+        if (mDetailActivity.seriesAdapter != null && mRvSeries != null) {
             List<VodInfo.VodSeries> data = mDetailActivity.seriesAdapter.getData();
-            if (tvTitle != null) {
-                tvTitle.setText("选集 (" + data.size() + ")");
-            }
             int spanCount = Utils.getSeriesSpanCount(data);
-            RecyclerView rv = findViewById(R.id.rv);
-            rv.setLayoutManager(new GridLayoutManager(getContext(), spanCount));
-            rv.addItemDecoration(new GridSpacingItemDecoration(spanCount, ConvertUtils.dp2px(8), true));
+            mGridLayoutManager = new GridLayoutManager(getContext(), spanCount);
+            mRvSeries.setLayoutManager(mGridLayoutManager);
+            mSpacingDecoration = new GridSpacingItemDecoration(spanCount, ConvertUtils.dp2px(8), true);
+            mRvSeries.addItemDecoration(mSpacingDecoration);
             mDetailActivity.seriesAdapter.setGird(true);
             mDetailActivity.seriesAdapter.setSpanCount(spanCount);
             mDetailActivity.seriesAdapter.notifyDataSetChanged();
-            rv.setAdapter(mDetailActivity.seriesAdapter);
+            mRvSeries.setAdapter(mDetailActivity.seriesAdapter);
+            syncHeaderAndScroll(data);
+        }
 
+        if (mTvSort != null) {
+            updateSortLabel();
+            mTvSort.setOnClickListener(view -> {
+                mDetailActivity.sortSeries();
+                updateSortLabel();
+            });
+        }
+    }
+
+    /** 抽屉内切换线路或排序后，同步刷新集数标题、网格列数、间距与选中滚动位置 */
+    public void onSeriesDataChanged() {
+        if (mDetailActivity.seriesAdapter == null || mRvSeries == null) return;
+        List<VodInfo.VodSeries> data = mDetailActivity.seriesAdapter.getData();
+        int spanCount = Utils.getSeriesSpanCount(data);
+        if (mGridLayoutManager == null || mGridLayoutManager.getSpanCount() != spanCount) {
+            mGridLayoutManager = new GridLayoutManager(getContext(), spanCount);
+            mRvSeries.setLayoutManager(mGridLayoutManager);
+            if (mSpacingDecoration != null) {
+                mRvSeries.removeItemDecoration(mSpacingDecoration);
+            }
+            mSpacingDecoration = new GridSpacingItemDecoration(spanCount, ConvertUtils.dp2px(8), true);
+            mRvSeries.addItemDecoration(mSpacingDecoration);
+        }
+        mDetailActivity.seriesAdapter.setGird(true);
+        mDetailActivity.seriesAdapter.setSpanCount(spanCount);
+        mDetailActivity.seriesAdapter.notifyDataSetChanged();
+        updateSortLabel();
+        syncHeaderAndScroll(data);
+    }
+
+    private void updateSortLabel() {
+        if (mTvSort != null) {
+            mTvSort.setText(mDetailActivity.isReverseSort() ? "倒序" : "正序");
+        }
+    }
+
+    private void syncHeaderAndScroll(List<VodInfo.VodSeries> data) {
+        if (mTvTitle != null && data != null) {
+            mTvTitle.setText("选集 (" + data.size() + ")");
+        }
+        if (mRvSeries != null && data != null) {
             for (int i = 0; i < data.size(); i++) {
                 if (data.get(i).selected) {
-                    rv.scrollToPosition(i);
+                    mRvSeries.scrollToPosition(i);
                     break;
                 }
             }
-        }
-
-        if (tvSort != null) {
-            tvSort.setOnClickListener(view -> {
-                mDetailActivity.sortSeries();
-                reverseHint = !reverseHint;
-                tvSort.setText(reverseHint ? "倒序" : "正序");
-            });
         }
     }
 

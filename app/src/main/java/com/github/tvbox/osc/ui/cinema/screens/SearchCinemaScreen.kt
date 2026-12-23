@@ -30,11 +30,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
@@ -54,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.bean.Movie
 import com.github.tvbox.osc.ui.cinema.components.CinemaEmptyState
+import com.github.tvbox.osc.ui.cinema.components.CinemaIcons
 import com.github.tvbox.osc.ui.cinema.components.CinemaPillChip
 import com.github.tvbox.osc.ui.cinema.components.CinemaPosterImage
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTokens
@@ -224,7 +222,7 @@ fun SearchCinemaScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Tune,
+                    imageVector = CinemaIcons.Tune,
                     contentDescription = "搜索源设置",
                     tint = CinemaTokens.TextPrimary,
                     modifier = Modifier.size(18.dp)
@@ -270,7 +268,7 @@ fun SearchCinemaScreen(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        imageVector = CinemaIcons.DeleteOutline,
                                         contentDescription = "清空历史",
                                         tint = CinemaTokens.TextMuted,
                                         modifier = Modifier.size(15.dp)
@@ -343,7 +341,7 @@ fun SearchCinemaScreen(
 
             if (!state.isSearching && groupedResults.isEmpty()) {
                 CinemaEmptyState(
-                    icon = Icons.Rounded.SearchOff,
+                    icon = CinemaIcons.SearchOff,
                     title = "未找到相关影片",
                     subtitle = "尝试更换关键词，或点击右上角勾选更多搜索源",
                     actionLabel = "重新搜索",

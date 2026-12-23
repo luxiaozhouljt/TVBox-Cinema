@@ -102,6 +102,14 @@ class MainActivity : BaseVbActivity<ActivityMainBinding>() {
         mBinding.vp.currentItem = index
     }
 
+    /** 订阅源或自定义直播源更新后，通知直播 Tab 原地刷新频道列表 */
+    fun notifyLiveSourceDirty() {
+        val liveFragment = fragments[1] as? LiveFragment ?: return
+        if (liveFragment.isAdded) {
+            liveFragment.markLiveSourceDirty()
+        }
+    }
+
     override fun onBackPressed() {
         if (mBinding.vp.currentItem != 0) {
             val liveFragment = fragments[1] as LiveFragment

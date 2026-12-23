@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.ui.fragment;
 
+import android.text.TextUtils;
+
 import com.blankj.utilcode.util.AppUtils;
 import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.base.BaseVbFragment;
@@ -105,7 +107,8 @@ public class MyFragment extends BaseVbFragment<FragmentMyBinding> {
             } catch (Throwable ignored) {
             }
             try {
-                cacheBytes = DownloadStorage.totalUsedBytes();
+                long cached = CacheFragment.getCachedTotalBytes();
+                cacheBytes = cached >= 0 ? cached : DownloadStorage.totalUsedBytes();
             } catch (Throwable ignored) {
             }
 
@@ -115,7 +118,8 @@ public class MyFragment extends BaseVbFragment<FragmentMyBinding> {
                 if (subs != null) {
                     for (Subscription s : subs) {
                         if (s != null && s.isChecked()) {
-                            activeSub = s.getName();
+                            String name = s.getName();
+                            activeSub = TextUtils.isEmpty(name) ? "当前订阅" : name;
                             break;
                         }
                     }
@@ -132,10 +136,11 @@ public class MyFragment extends BaseVbFragment<FragmentMyBinding> {
 
             String playerName = PlayerHelper.getPlayerName(Hawk.get(HawkConfig.PLAY_TYPE, 2));
             String scaleName = PlayerHelper.getScaleName(Hawk.get(HawkConfig.PLAY_SCALE, 0));
+            String ver = AppUtils.getAppVersionName();
 
             final MyCinemaUiState ui = new MyCinemaUiState(
-                    "v" + AppUtils.getAppVersionName(),
-                    activeSub,
+                    "v" + (TextUtils.isEmpty(ver) ? "3.1.1" : ver),
+                    activeSub == null ? "未配置订阅" : activeSub,
                     siteCount,
                     historyCount,
                     collectCount,

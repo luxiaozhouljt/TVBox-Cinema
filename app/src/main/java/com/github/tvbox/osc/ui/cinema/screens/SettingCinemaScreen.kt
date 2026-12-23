@@ -19,23 +19,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CleaningServices
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FilterAlt
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LiveTv
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
-import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -54,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.ui.cinema.components.CinemaGroupCard
+import com.github.tvbox.osc.ui.cinema.components.CinemaIcons
 import com.github.tvbox.osc.ui.cinema.components.CinemaMenuRow
 import com.github.tvbox.osc.ui.cinema.components.CinemaTopBar
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTokens
@@ -125,26 +111,26 @@ fun SettingCinemaScreen(
                 Spacer(Modifier.height(8.dp))
                 CinemaGroupCard {
                     CinemaMenuRow(
-                        icon = Icons.Rounded.PlayCircle,
+                        icon = CinemaIcons.PlayCircle,
                         title = "默认播放内核",
                         trailingText = state.playerName,
                         trailingHighlight = true,
                         onClick = onPickPlayer
                     )
                     CinemaMenuRow(
-                        icon = Icons.Rounded.Memory,
+                        icon = CinemaIcons.Memory,
                         title = "IJK 解码方式",
                         trailingText = state.ijkCodec,
                         onClick = onPickIjkCodec
                     )
                     CinemaMenuRow(
-                        icon = Icons.Rounded.Tv,
+                        icon = CinemaIcons.Tv,
                         title = "视频渲染方式",
                         trailingText = state.renderName,
                         onClick = onPickRender
                     )
                     CinemaMenuRow(
-                        icon = Icons.Rounded.AspectRatio,
+                        icon = CinemaIcons.AspectRatio,
                         title = "默认全屏画面模式",
                         subtitle = "仅提供「正常适配」与「铺满全屏」无拉伸模式",
                         trailingText = state.scaleName,
@@ -152,26 +138,26 @@ fun SettingCinemaScreen(
                         onClick = onPickScale
                     )
                     CinemaMenuRow(
-                        icon = Icons.Rounded.FastForward,
+                        icon = CinemaIcons.FastForward,
                         title = "长按快进倍速",
                         trailingText = state.pressSpeed,
                         onClick = onPickSpeed
                     )
                     CinemaMenuRow(
-                        icon = Icons.Rounded.PictureInPictureAlt,
+                        icon = CinemaIcons.PictureInPictureAlt,
                         title = "后台播放 / 画中画",
                         trailingText = state.backgroundPlayName,
                         onClick = onPickBackgroundPlay
                     )
                     SettingSwitchRow(
-                        icon = Icons.Rounded.FilterAlt,
+                        icon = CinemaIcons.FilterAlt,
                         title = "切片净化",
                         subtitle = "尝试过滤异常流媒体切片",
                         checked = state.videoPurify,
                         onCheckedChange = onToggleVideoPurify
                     )
                     SettingSwitchRow(
-                        icon = Icons.Rounded.Cached,
+                        icon = CinemaIcons.Cached,
                         title = "IJK 边播边缓存",
                         checked = state.ijkCachePlay,
                         showDivider = false,
@@ -191,13 +177,13 @@ fun SettingCinemaScreen(
                         onClick = onPickHomeRec
                     )
                     CinemaMenuRow(
-                        icon = Icons.Rounded.History,
+                        icon = CinemaIcons.History,
                         title = "保留历史记录数量",
                         trailingText = state.historyNumName,
                         onClick = onPickHistoryNum
                     )
                     SettingSwitchRow(
-                        icon = Icons.Rounded.VisibilityOff,
+                        icon = CinemaIcons.VisibilityOff,
                         title = "无痕浏览",
                         subtitle = "开启后不记录搜索历史与播放历史",
                         checked = state.privateBrowsing,
@@ -212,29 +198,29 @@ fun SettingCinemaScreen(
                 Spacer(Modifier.height(8.dp))
                 CinemaGroupCard {
                     CinemaMenuRow(
-                        icon = Icons.Rounded.LiveTv,
+                        icon = CinemaIcons.LiveTv,
                         title = "自定义直播源地址",
                         onClick = onEditLiveApi
                     )
                     CinemaMenuRow(
-                        icon = Icons.Rounded.Dns,
+                        icon = CinemaIcons.Dns,
                         title = "安全 DNS (DoH)",
                         trailingText = state.dnsName,
                         onClick = onPickDns
                     )
                     SettingSwitchRow(
-                        icon = Icons.Rounded.Wifi,
+                        icon = CinemaIcons.Wifi,
                         title = "离线缓存仅使用 Wi-Fi",
                         checked = state.wifiOnlyDownload,
                         onCheckedChange = onToggleWifiOnlyDownload
                     )
                     CinemaMenuRow(
-                        icon = Icons.Rounded.Backup,
+                        icon = CinemaIcons.Backup,
                         title = "配置备份与恢复",
                         onClick = onBackup
                     )
                     CinemaMenuRow(
-                        icon = Icons.Rounded.CleaningServices,
+                        icon = CinemaIcons.CleaningServices,
                         title = "清空应用临时缓存",
                         showDivider = false,
                         onClick = onClearCache

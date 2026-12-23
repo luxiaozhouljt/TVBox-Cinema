@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,6 +25,7 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.tvbox.osc.ui.cinema.components.CinemaIcons
 import com.github.tvbox.osc.ui.cinema.components.CinemaTopBar
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTheme
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTokens
@@ -81,7 +80,7 @@ object AboutCinemaBinder {
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Movie,
+                                            imageVector = CinemaIcons.Movie,
                                             contentDescription = null,
                                             tint = CinemaTokens.Gold,
                                             modifier = Modifier.size(34.dp)

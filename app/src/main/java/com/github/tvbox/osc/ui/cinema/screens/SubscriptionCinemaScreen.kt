@@ -23,13 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -46,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.bean.Subscription
 import com.github.tvbox.osc.ui.cinema.components.CinemaEmptyState
+import com.github.tvbox.osc.ui.cinema.components.CinemaIcons
 import com.github.tvbox.osc.ui.cinema.components.CinemaTopBar
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTokens
 
@@ -81,7 +76,7 @@ fun SubscriptionCinemaScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.HelpOutline,
+                        imageVector = CinemaIcons.HelpOutline,
                         contentDescription = "帮助",
                         tint = CinemaTokens.TextSecondary,
                         modifier = Modifier.size(18.dp)
@@ -110,7 +105,7 @@ fun SubscriptionCinemaScreen(
 
         if (subscriptions.isEmpty()) {
             CinemaEmptyState(
-                icon = Icons.Rounded.Subscriptions,
+                icon = CinemaIcons.Subscriptions,
                 title = "暂无订阅源",
                 subtitle = "点击右上角「添加」导入网络或本地 TVBox 配置",
                 actionLabel = "添加订阅",
@@ -145,7 +140,7 @@ fun SubscriptionCinemaScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                    imageVector = if (checked) Icons.Rounded.CheckCircle else CinemaIcons.RadioButtonUnchecked,
                                     contentDescription = null,
                                     tint = if (checked) CinemaTokens.Gold else CinemaTokens.TextMuted,
                                     modifier = Modifier.size(20.dp)
@@ -200,7 +195,7 @@ fun SubscriptionCinemaScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 SubMiniAction(
-                                    icon = Icons.Rounded.PushPin,
+                                    icon = CinemaIcons.PushPin,
                                     label = if (sub.isTop) "取消置顶" else "置顶",
                                     onClick = { onTogglePin(index) }
                                 )
@@ -210,14 +205,14 @@ fun SubscriptionCinemaScreen(
                                     onClick = { onRename(index) }
                                 )
                                 SubMiniAction(
-                                    icon = Icons.Rounded.ContentCopy,
+                                    icon = CinemaIcons.ContentCopy,
                                     label = "复制",
                                     onClick = { onCopy(index) }
                                 )
                                 Spacer(Modifier.weight(1f))
                                 if (!checked) {
                                     SubMiniAction(
-                                        icon = Icons.Rounded.DeleteOutline,
+                                        icon = CinemaIcons.DeleteOutline,
                                         label = "删除",
                                         danger = true,
                                         onClick = { onDelete(index) }

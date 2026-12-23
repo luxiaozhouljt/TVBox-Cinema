@@ -248,6 +248,10 @@ public class BuiltinCatalogSpider extends Spider {
         summary.addProperty("vod_name", getStr(item, "vod_name"));
         summary.addProperty("vod_pic", getStr(item, "vod_pic"));
         summary.addProperty("vod_remarks", getStr(item, "vod_remarks"));
+        String typeName = getStr(item, "type_name");
+        if (!typeName.isEmpty()) {
+            summary.addProperty("type_name", typeName);
+        }
         String year = getStr(item, "vod_year");
         if (!year.isEmpty()) {
             summary.addProperty("vod_year", year);

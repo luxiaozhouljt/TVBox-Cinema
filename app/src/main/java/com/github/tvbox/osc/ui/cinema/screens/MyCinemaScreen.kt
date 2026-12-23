@@ -13,13 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.DownloadForOffline
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
@@ -28,10 +23,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.ui.cinema.components.CinemaGlassPill
 import com.github.tvbox.osc.ui.cinema.components.CinemaGroupCard
+import com.github.tvbox.osc.ui.cinema.components.CinemaIcons
 import com.github.tvbox.osc.ui.cinema.components.CinemaMenuRow
 import com.github.tvbox.osc.ui.cinema.components.CinemaStatCard
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTheme
@@ -83,19 +80,26 @@ class MyCinemaController(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
                                 Text(
                                     text = "我的影院",
                                     color = CinemaTokens.TextPrimary,
                                     fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "当前订阅：${ui.activeSubName}" + if (ui.siteCount > 0) " · ${ui.siteCount} 个片库" else "",
                                     color = CinemaTokens.TextSecondary,
-                                    fontSize = 12.sp
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             CinemaGlassPill(
@@ -144,7 +148,7 @@ class MyCinemaController(
                             )
                             CinemaGroupCard {
                                 CinemaMenuRow(
-                                    icon = Icons.Rounded.Subscriptions,
+                                    icon = CinemaIcons.Subscriptions,
                                     title = "订阅管理",
                                     subtitle = "导入网络或本地 TVBox 订阅源，支持多源切换",
                                     trailingText = ui.activeSubName,
@@ -152,7 +156,7 @@ class MyCinemaController(
                                     onClick = callbacks::onSubscription
                                 )
                                 CinemaMenuRow(
-                                    icon = Icons.Rounded.LiveTv,
+                                    icon = CinemaIcons.LiveTv,
                                     title = "频道直播",
                                     subtitle = "电视频道与自定义直播源播放",
                                     onClick = callbacks::onLive
@@ -181,19 +185,19 @@ class MyCinemaController(
                             )
                             CinemaGroupCard {
                                 CinemaMenuRow(
-                                    icon = Icons.Rounded.History,
+                                    icon = CinemaIcons.History,
                                     title = "观看历史",
                                     trailingText = "${ui.historyCount} 条",
                                     onClick = callbacks::onHistory
                                 )
                                 CinemaMenuRow(
-                                    icon = Icons.Rounded.Bookmark,
+                                    icon = CinemaIcons.Bookmark,
                                     title = "我的收藏",
                                     trailingText = "${ui.collectCount} 部",
                                     onClick = callbacks::onCollect
                                 )
                                 CinemaMenuRow(
-                                    icon = Icons.Rounded.DownloadForOffline,
+                                    icon = CinemaIcons.DownloadForOffline,
                                     title = "离线缓存",
                                     trailingText = ui.cacheSizeText,
                                     showDivider = false,

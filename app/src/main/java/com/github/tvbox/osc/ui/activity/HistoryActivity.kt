@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,6 +24,7 @@ import com.github.tvbox.osc.cache.RoomDataManger
 import com.github.tvbox.osc.databinding.ActivityHistoryBinding
 import com.github.tvbox.osc.ui.cinema.components.CinemaEmptyState
 import com.github.tvbox.osc.ui.cinema.components.CinemaGlassPill
+import com.github.tvbox.osc.ui.cinema.components.CinemaIcons
 import com.github.tvbox.osc.ui.cinema.components.CinemaPosterCard
 import com.github.tvbox.osc.ui.cinema.components.CinemaTopBar
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTheme
@@ -60,7 +58,7 @@ class HistoryActivity : BaseVbActivity<ActivityHistoryBinding>() {
                             if (items.isNotEmpty()) {
                                 CinemaGlassPill(
                                     text = "清空",
-                                    leadingIcon = Icons.Rounded.DeleteOutline,
+                                    leadingIcon = CinemaIcons.DeleteOutline,
                                     onClick = { showClearDialog.value = true }
                                 )
                             }
@@ -69,7 +67,7 @@ class HistoryActivity : BaseVbActivity<ActivityHistoryBinding>() {
 
                     if (items.isEmpty()) {
                         CinemaEmptyState(
-                            icon = Icons.Rounded.History,
+                            icon = CinemaIcons.History,
                             title = "暂无观看记录",
                             subtitle = "播放过的影片会自动记录进度，下次打开一键续播"
                         )

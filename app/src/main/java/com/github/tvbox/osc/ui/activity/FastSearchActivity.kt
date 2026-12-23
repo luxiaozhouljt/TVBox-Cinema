@@ -109,6 +109,8 @@ class FastSearchActivity : BaseVbActivity<ActivityFastSearchBinding>() {
             }
             paused.clear()
             pauseRunnable = null
+        } else if (uiState.value.isSearching && searchExecutorService == null) {
+            uiState.value = uiState.value.copy(isSearching = false)
         }
     }
 
@@ -141,6 +143,7 @@ class FastSearchActivity : BaseVbActivity<ActivityFastSearchBinding>() {
 
     private fun openVideoDetail(video: Movie.Video) {
         try {
+            OkGo.getInstance().cancelTag("search")
             if (searchExecutorService != null) {
                 pauseRunnable = searchExecutorService!!.shutdownNow()
                 searchExecutorService = null
@@ -225,25 +228,44 @@ class FastSearchActivity : BaseVbActivity<ActivityFastSearchBinding>() {
             searchExecutorService?.execute {
                 try {
                     sourceViewModel.getSearch(key, searchTitle)
-                } catch (_: Exception) {
+                } catch (_: Throwable) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            searchData(null)
+                        }
+                    }
                 }
             }
         }
     }
 
-    private fun matchSearchResult(name: String?, keyword: String?): Boolean {
-        if (TextUtils.isEmpty(name) || TextUtils.isEmpty(keyword)) return false
+    private fun matchSearchResult(video: Movie.Video, keyword: String?): Boolean {
+        if (TextUtils.isEmpty(keyword)) return false
+        val src = ApiConfig.get().getSource(video.sourceKey)
+        if (src != null && src.api != null && src.api.startsWith("builtin://")) {
+            return true
+        }
+        val haystack = listOfNotNull(
+            video.name,
+            video.note,
+            video.type,
+            video.area,
+            video.actor,
+            video.director
+        ).joinToString(" ")
+        if (haystack.isBlank()) return false
         val tokens = keyword!!.trim().split("\\s+".toRegex()).filter { it.isNotEmpty() }
         if (tokens.isEmpty()) return false
-        return tokens.all { token -> name!!.contains(token, ignoreCase = true) }
+        return tokens.all { token -> haystack.contains(token, ignoreCase = true) }
     }
 
     private fun searchData(absXml: AbsXml?) {
+        if (!uiState.value.hasSearched) return
         val videos = absXml?.movie?.videoList
         if (!videos.isNullOrEmpty()) {
             val matched = ArrayList<SearchHitItem>()
             for (video in videos) {
-                if (!matchSearchResult(video.name, searchTitle)) continue
+                if (!matchSearchResult(video, searchTitle)) continue
                 val siteName = keyToName[video.sourceKey]
                     ?: ApiConfig.get().getSource(video.sourceKey)?.name
                     ?: video.sourceKey
@@ -258,6 +280,7 @@ class FastSearchActivity : BaseVbActivity<ActivityFastSearchBinding>() {
         }
         val remaining = allRunCount.decrementAndGet()
         if (remaining <= 0) {
+            allRunCount.set(0)
             uiState.value = uiState.value.copy(isSearching = false)
             OkGo.getInstance().cancelTag("search")
         }

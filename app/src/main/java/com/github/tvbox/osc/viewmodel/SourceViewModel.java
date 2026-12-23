@@ -39,6 +39,7 @@ import org.json.JSONObject;
 
 import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,8 +57,23 @@ import java.util.concurrent.TimeoutException;
  * @description:
  */
 public class SourceViewModel extends ViewModel {
+    public static class CategoryListResponse {
+        public final String categoryId;
+        public final int page;
+        public final int requestToken;
+        public final AbsXml data;
+
+        public CategoryListResponse(String categoryId, int page, int requestToken, AbsXml data) {
+            this.categoryId = categoryId;
+            this.page = page;
+            this.requestToken = requestToken;
+            this.data = data;
+        }
+    }
+
     public MutableLiveData<AbsSortXml> sortResult;
     public MutableLiveData<AbsXml> listResult;
+    public MutableLiveData<CategoryListResponse> taggedListResult;
     public MutableLiveData<AbsXml> searchResult;
     public MutableLiveData<AbsXml> quickSearchResult;
     public MutableLiveData<AbsXml> detailResult;
@@ -66,6 +82,7 @@ public class SourceViewModel extends ViewModel {
     public SourceViewModel() {
         sortResult = new MutableLiveData<>();
         listResult = new MutableLiveData<>();
+        taggedListResult = new MutableLiveData<>();
         searchResult = new MutableLiveData<>();
         quickSearchResult = new MutableLiveData<>();
         detailResult = new MutableLiveData<>();
@@ -105,7 +122,7 @@ public class SourceViewModel extends ViewModel {
                     } finally {
                         if (sortJson != null) {
                             AbsSortXml sortXml = sortJson(sortResult, sortJson);
-                            if (sortXml != null && Hawk.get(HawkConfig.HOME_REC, 0) == 1) {
+                            if (sortXml != null && Hawk.get(HawkConfig.HOME_REC, 1) != 2) {
                                 AbsXml absXml = json(null, sortJson, sourceBean.getKey());
                                 if (absXml != null && absXml.movie != null && absXml.movie.videoList != null && absXml.movie.videoList.size() > 0) {
                                     sortXml.videoList = absXml.movie.videoList;
@@ -157,7 +174,7 @@ public class SourceViewModel extends ViewModel {
                                 String json = response.body();
                                 sortXml = sortJson(sortResult, json);
                             }
-                            if (sortXml != null && Hawk.get(HawkConfig.HOME_REC, 0) == 1 && sortXml.list != null && sortXml.list.videoList != null && sortXml.list.videoList.size() > 0) {
+                            if (sortXml != null && Hawk.get(HawkConfig.HOME_REC, 1) != 2 && sortXml.list != null && sortXml.list.videoList != null && sortXml.list.videoList.size() > 0) {
                                 ArrayList<String> ids = new ArrayList<>();
                                 for (Movie.Video vod : sortXml.list.videoList) {
                                     ids.add(vod.id);
@@ -200,7 +217,7 @@ public class SourceViewModel extends ViewModel {
                         String sortJson  = response.body();
                         if (sortJson != null) {
                             AbsSortXml sortXml = sortJson(sortResult, sortJson);
-                            if (sortXml != null && Hawk.get(HawkConfig.HOME_REC, 0) == 1) {
+                            if (sortXml != null && Hawk.get(HawkConfig.HOME_REC, 1) != 2) {
                                 AbsXml absXml = json(null, sortJson, sourceBean.getKey());
                                 if (absXml != null && absXml.movie != null && absXml.movie.videoList != null && absXml.movie.videoList.size() > 0) {
                                     sortXml.videoList = absXml.movie.videoList;
@@ -329,6 +346,113 @@ public class SourceViewModel extends ViewModel {
                 });
         } else {
             listResult.postValue(null);
+        }
+    }
+
+    /**
+     * 带分类 ID 与请求序号标记的列表加载，彻底消除快速切换分类时的串数据竞态
+     */
+    public void getListForCategory(MovieSort.SortData sortData, int page, int requestToken) {
+        if (sortData == null) return;
+        final String catId = sortData.id == null ? "" : sortData.id;
+        final HashMap<String, String> filtersCopy = sortData.filterSelect != null
+                ? new HashMap<>(sortData.filterSelect)
+                : new HashMap<>();
+        SourceBean homeSourceBean = ApiConfig.get().getHomeSourceBean();
+        if (homeSourceBean == null) {
+            taggedListResult.postValue(new CategoryListResponse(catId, page, requestToken, null));
+            return;
+        }
+        int type = homeSourceBean.getType();
+        if (type == 3) {
+            spThreadPool.execute(() -> {
+                AbsXml parsed = null;
+                try {
+                    Spider sp = ApiConfig.get().getCSP(homeSourceBean);
+                    String raw = sp.categoryContent(catId, page + "", true, filtersCopy);
+                    parsed = json(null, raw, homeSourceBean.getKey());
+                } catch (Throwable th) {
+                    th.printStackTrace();
+                }
+                taggedListResult.postValue(new CategoryListResponse(catId, page, requestToken, parsed));
+            });
+        } else if (type == 0 || type == 1) {
+            OkGo.getInstance().cancelTag("home_cat_list");
+            OkGo.<String>get(homeSourceBean.getApi())
+                    .tag("home_cat_list")
+                    .params("ac", type == 0 ? "videolist" : "detail")
+                    .params("t", catId)
+                    .params("pg", page)
+                    .params(filtersCopy)
+                    .params("f", filtersCopy.isEmpty() ? "" : new JSONObject(filtersCopy).toString())
+                    .execute(new AbsCallback<String>() {
+                        @Override
+                        public String convertResponse(okhttp3.Response response) throws Throwable {
+                            if (response.body() != null) {
+                                return response.body().string();
+                            } else {
+                                throw new IllegalStateException("网络请求错误");
+                            }
+                        }
+
+                        @Override
+                        public void onSuccess(Response<String> response) {
+                            AbsXml parsed = type == 0
+                                    ? xml(null, response.body(), homeSourceBean.getKey())
+                                    : json(null, response.body(), homeSourceBean.getKey());
+                            taggedListResult.postValue(new CategoryListResponse(catId, page, requestToken, parsed));
+                        }
+
+                        @Override
+                        public void onError(Response<String> response) {
+                            super.onError(response);
+                            taggedListResult.postValue(new CategoryListResponse(catId, page, requestToken, null));
+                        }
+                    });
+        } else if (type == 4) {
+            OkGo.getInstance().cancelTag("home_cat_list");
+            String ext = "";
+            if (!filtersCopy.isEmpty()) {
+                try {
+                    String selectExt = new JSONObject(filtersCopy).toString();
+                    ext = Base64.encodeToString(selectExt.getBytes("UTF-8"), Base64.DEFAULT | Base64.NO_WRAP);
+                } catch (UnsupportedEncodingException e) {
+                    e.printStackTrace();
+                }
+            } else {
+                ext = Base64.encodeToString("{}".getBytes(), Base64.DEFAULT | Base64.NO_WRAP);
+            }
+            OkGo.<String>get(homeSourceBean.getApi())
+                    .tag("home_cat_list")
+                    .params("ac", "detail")
+                    .params("filter", "true")
+                    .params("t", catId)
+                    .params("pg", page)
+                    .params("ext", ext)
+                    .execute(new AbsCallback<String>() {
+                        @Override
+                        public String convertResponse(okhttp3.Response response) throws Throwable {
+                            if (response.body() != null) {
+                                return response.body().string();
+                            } else {
+                                throw new IllegalStateException("网络请求错误");
+                            }
+                        }
+
+                        @Override
+                        public void onSuccess(Response<String> response) {
+                            AbsXml parsed = json(null, response.body(), homeSourceBean.getKey());
+                            taggedListResult.postValue(new CategoryListResponse(catId, page, requestToken, parsed));
+                        }
+
+                        @Override
+                        public void onError(Response<String> response) {
+                            super.onError(response);
+                            taggedListResult.postValue(new CategoryListResponse(catId, page, requestToken, null));
+                        }
+                    });
+        } else {
+            taggedListResult.postValue(new CategoryListResponse(catId, page, requestToken, null));
         }
     }
 

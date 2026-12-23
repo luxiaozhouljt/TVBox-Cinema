@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -20,14 +17,23 @@ import androidx.compose.ui.unit.dp
 import com.github.tvbox.osc.ui.adapter.CacheGridAdapter
 import com.github.tvbox.osc.ui.cinema.components.CinemaEmptyState
 import com.github.tvbox.osc.ui.cinema.components.CinemaGlassPill
+import com.github.tvbox.osc.ui.cinema.components.CinemaIcons
 import com.github.tvbox.osc.ui.cinema.components.CinemaPosterCard
 import com.github.tvbox.osc.ui.cinema.components.CinemaTopBar
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTheme
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTokens
 
+data class CacheSeriesUi(
+    val groupKey: String,
+    val name: String,
+    val pic: String?,
+    val note: String?,
+    val sizeText: String?
+)
+
 data class CacheCinemaUiState(
     val storageText: String = "已占用: …",
-    val items: List<CacheGridAdapter.Item> = emptyList()
+    val items: List<CacheSeriesUi> = emptyList()
 )
 
 /**
@@ -40,6 +46,14 @@ class CacheCinemaController(
     private val onClearAll: () -> Unit
 ) {
     private val state: MutableState<CacheCinemaUiState> = mutableStateOf(CacheCinemaUiState())
+
+    private fun CacheSeriesUi.toAdapterItem(): CacheGridAdapter.Item = CacheGridAdapter.Item().apply {
+        groupKey = this@toAdapterItem.groupKey
+        name = this@toAdapterItem.name
+        pic = this@toAdapterItem.pic
+        note = this@toAdapterItem.note
+        sizeText = this@toAdapterItem.sizeText
+    }
 
     init {
         composeView.setViewCompositionStrategy(
@@ -60,7 +74,7 @@ class CacheCinemaController(
                             if (ui.items.isNotEmpty()) {
                                 CinemaGlassPill(
                                     text = "清空",
-                                    leadingIcon = Icons.Rounded.DeleteOutline,
+                                    leadingIcon = CinemaIcons.DeleteOutline,
                                     onClick = onClearAll
                                 )
                             }
@@ -69,7 +83,7 @@ class CacheCinemaController(
 
                     if (ui.items.isEmpty()) {
                         CinemaEmptyState(
-                            icon = Icons.Rounded.DownloadDone,
+                            icon = CinemaIcons.DownloadDone,
                             title = "暂无离线缓存",
                             subtitle = "在影片详情页点击「缓存」即可离线下载整剧"
                         )
@@ -81,14 +95,14 @@ class CacheCinemaController(
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            itemsIndexed(ui.items, key = { index, item -> "${index}_${item.groupKey ?: item.name.orEmpty()}" }) { _, item ->
+                            itemsIndexed(ui.items, key = { index, item -> "${index}_${item.groupKey.ifEmpty { item.name }}" }) { _, item ->
                                 CinemaPosterCard(
-                                    title = item.name.orEmpty(),
+                                    title = item.name,
                                     posterUrl = item.pic,
                                     badge = item.note,
                                     subtitle = item.sizeText,
-                                    onClick = { onClickItem(item) },
-                                    onLongClick = { onLongClickItem(item) }
+                                    onClick = { onClickItem(item.toAdapterItem()) },
+                                    onLongClick = { onLongClickItem(item.toAdapterItem()) }
                                 )
                             }
                         }
@@ -99,7 +113,17 @@ class CacheCinemaController(
     }
 
     fun updateItems(items: List<CacheGridAdapter.Item>) {
-        state.value = state.value.copy(items = ArrayList(items))
+        // 转为不可变 data class 快照，保证二段渲染回填 sizeText 后 Compose 必定触发重组
+        val snapshots = items.map { item ->
+            CacheSeriesUi(
+                groupKey = item.groupKey.orEmpty(),
+                name = item.name.orEmpty(),
+                pic = item.pic,
+                note = item.note,
+                sizeText = item.sizeText
+            )
+        }
+        state.value = state.value.copy(items = snapshots)
     }
 
     fun updateStorageText(text: String) {

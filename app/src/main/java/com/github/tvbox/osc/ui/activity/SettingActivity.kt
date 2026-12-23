@@ -33,7 +33,7 @@ import java.io.File
 
 class SettingActivity : BaseVbActivity<ActivitySettingBinding>() {
 
-    private var initialHomeRec = Hawk.get(HawkConfig.HOME_REC, 1)
+    private var initialHomeRec = normalizeHomeRec(Hawk.get(HawkConfig.HOME_REC, 1))
     private var initialDnsOpt = Hawk.get(HawkConfig.DOH_URL, 0)
     private var initialLiveApi = Hawk.get(HawkConfig.LIVE_URL, "")
     private val uiState = mutableStateOf(SettingCinemaUiState())
@@ -102,7 +102,7 @@ class SettingActivity : BaseVbActivity<ActivitySettingBinding>() {
             backgroundPlayName = bgTypes[bgIdx],
             videoPurify = Hawk.get(HawkConfig.VIDEO_PURIFY, true),
             ijkCachePlay = Hawk.get(HawkConfig.IJK_CACHE_PLAY, false),
-            homeRecName = getHomeRecName(Hawk.get(HawkConfig.HOME_REC, 1)),
+            homeRecName = getHomeRecName(normalizeHomeRec(Hawk.get(HawkConfig.HOME_REC, 1))),
             historyNumName = HistoryHelper.getHistoryNumName(Hawk.get(HawkConfig.HISTORY_NUM, 2)),
             privateBrowsing = Hawk.get(HawkConfig.PRIVATE_BROWSING, false),
             dnsName = OkGoHelper.dnsHttpsList[dnsIdx],
@@ -207,12 +207,12 @@ class SettingActivity : BaseVbActivity<ActivitySettingBinding>() {
     }
 
     private fun pickHomeRec() {
-        val types = listOf(0, 1, 2)
-        val current = Hawk.get(HawkConfig.HOME_REC, 1)
+        val types = listOf(1, 2)
+        val current = normalizeHomeRec(Hawk.get(HawkConfig.HOME_REC, 1))
         showChoiceSheet(
             title = "首页精选展示",
             options = types.map { getHomeRecName(it) },
-            selectedIndex = types.indexOf(current)
+            selectedIndex = types.indexOf(current).coerceAtLeast(0)
         ) { idx ->
             Hawk.put(HawkConfig.HOME_REC, types[idx])
             syncState()
@@ -293,7 +293,7 @@ class SettingActivity : BaseVbActivity<ActivitySettingBinding>() {
     }
 
     override fun onBackPressed() {
-        if (initialHomeRec != Hawk.get(HawkConfig.HOME_REC, 1) ||
+        if (initialHomeRec != normalizeHomeRec(Hawk.get(HawkConfig.HOME_REC, 1)) ||
             initialDnsOpt != Hawk.get(HawkConfig.DOH_URL, 0) ||
             initialLiveApi != Hawk.get(HawkConfig.LIVE_URL, "")
         ) {
@@ -312,9 +312,10 @@ class SettingActivity : BaseVbActivity<ActivitySettingBinding>() {
         }
     }
 
-    private fun getHomeRecName(type: Int): String = when (type) {
-        0 -> "默认推荐"
-        1 -> "站点推荐"
-        else -> "关闭精选"
+    private fun normalizeHomeRec(type: Int): Int = if (type == 2) 2 else 1
+
+    private fun getHomeRecName(type: Int): String = when (normalizeHomeRec(type)) {
+        1 -> "显示精选（站点推荐）"
+        else -> "关闭精选（直达分类）"
     }
 }

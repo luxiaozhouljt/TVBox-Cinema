@@ -232,6 +232,11 @@ public class CacheFragment extends BaseVbFragment<FragmentCacheBinding> {
         return dirty;
     }
 
+    /** 供「我的」页复用已计算的缓存总大小，避免切 Tab 时重复全量递归目录 */
+    public static long getCachedTotalBytes() {
+        return sizeDirty ? -1L : cachedTotalBytes;
+    }
+
     /** 网格模式:按剧聚合,每部一张海报卡。两段渲染:
      *  先用缓存里的大小立即出卡片(未算出的先空着),后台补算完再刷一次,
      *  保证首次进入大缓存时页面渲染不必等全量目录遍历 */

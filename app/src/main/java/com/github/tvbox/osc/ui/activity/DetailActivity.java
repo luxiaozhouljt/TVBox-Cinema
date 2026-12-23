@@ -449,6 +449,10 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
         }
     }
 
+    public boolean isReverseSort() {
+        return isReverse;
+    }
+
     /**
      * 排序(倒序)
      */
@@ -591,7 +595,9 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
 //                    bundle.putSerializable("VodInfo", previewVodInfo);
                 App.getInstance().setVodInfo(previewVodInfo);
             }
-            playFragment.setData(bundle);
+            if (playFragment != null) {
+                playFragment.setData(bundle);
+            }
             syncDetailUi();
         }
     }
@@ -616,6 +622,9 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
         }
         seriesAdapter.setNewData(vodInfo.seriesMap.get(vodInfo.playFlag));
         refreshCachedBadge();
+        if (mAllSeriesRightDialog instanceof AllVodSeriesRightDialog && mAllSeriesRightDialog.isShow()) {
+            ((AllVodSeriesRightDialog) mAllSeriesRightDialog).onSeriesDataChanged();
+        }
     }
 
     private void initViewModel() {
@@ -698,6 +707,12 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
         if (vid != null) {
             vodId = vid;
             sourceKey = key;
+            previewVodInfo = null;
+            hadQuickStart = false;
+            playbackStarted = false;
+            pendingDownloadTasks.clear();
+            isReverse = false;
+            preFlag = "";
             isLoadingDetail = true;
             isEmptyDetail = false;
             isCollected = RoomDataManger.isVodCollect(sourceKey, vodId);
@@ -922,7 +937,7 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
             mAllSeriesBottomDialog.dismiss();
             return;
         }
-        if (playFragment.hideAllDialogSuccess()) {//fragment有弹窗隐藏并拦截返回
+        if (playFragment != null && playFragment.hideAllDialogSuccess()) {//fragment有弹窗隐藏并拦截返回
             return;
         }
         if (fullWindows) {
@@ -1169,7 +1184,10 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
                 unregisterReceiver(mRemoteActionReceiver);
                 mRemoteActionReceiver = null;
             }
-            if (playFragment.getPlayer().isPlaying()) {// 退出画中画时,暂停播放(画中画的全屏也会触发,但全屏后会自动播放)
+            if (playFragment != null
+                    && playFragment.getPlayer() != null
+                    && playFragment.getController() != null
+                    && playFragment.getPlayer().isPlaying()) {// 退出画中画时,暂停播放(画中画的全屏也会触发,但全屏后会自动播放)
                 playFragment.getController().togglePlay();
             }
         }

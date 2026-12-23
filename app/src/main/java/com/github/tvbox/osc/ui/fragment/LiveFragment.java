@@ -143,6 +143,7 @@ public class LiveFragment extends BaseLazyFragment {
     // measure/layout(fragment_live 246 行+视频区)。这里首帧只返回轻量 stub 容器,
     // 首次切到本页(setUserVisibleHint=true)再充气完整布局, 让首帧布局只负担首页一页。
     private boolean realViewInflated = false;
+    private boolean pendingLiveReload = false;
     private FrameLayout stubContainer;
 
     @Override
@@ -162,6 +163,48 @@ public class LiveFragment extends BaseLazyFragment {
             ensureRealView();
         }
         super.setUserVisibleHint(isVisibleToUser);
+        if (isVisibleToUser && pendingLiveReload && isUiReady()) {
+            pendingLiveReload = false;
+            reloadLiveSources();
+        }
+    }
+
+    /** 订阅源或直播源变更后由宿主通知：已初始化且当前可见则立即刷新，否则待切回本页时刷新 */
+    public void markLiveSourceDirty() {
+        if (!isUiReady()) {
+            return;
+        }
+        if (getUserVisibleHint()) {
+            pendingLiveReload = false;
+            reloadLiveSources();
+        } else {
+            pendingLiveReload = true;
+        }
+    }
+
+    private void reloadLiveSources() {
+        if (!isUiReady()) return;
+        try {
+            if (mVideoView != null) {
+                mVideoView.release();
+            }
+        } catch (Throwable ignored) {
+        }
+        epgStringAddress = Hawk.get(HawkConfig.EPG_URL, "");
+        if (epgStringAddress == null || epgStringAddress.length() < 5) {
+            epgStringAddress = "http://epg.51zmt.top:8000/api/diyp/";
+        }
+        currentChannelGroupIndex = -1;
+        currentLiveChannelIndex = -1;
+        currentLiveChannelItem = null;
+        liveChannelGroupList.clear();
+        if (liveChannelGroupAdapter != null) {
+            liveChannelGroupAdapter.setNewData(new ArrayList<>());
+        }
+        if (liveChannelItemAdapter != null) {
+            liveChannelItemAdapter.setNewData(new ArrayList<>());
+        }
+        initLiveChannelList();
     }
 
     /** 首次可见: 把完整布局充气进 stub 容器并让 rootView 指向它, 必须发生在基类分发 init() 之前 */

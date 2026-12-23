@@ -17,9 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -44,8 +42,8 @@ private data class DockTab(
 
 private val cinemaDockTabs = listOf(
     DockTab("首页", Icons.Rounded.Home),
-    DockTab("直播", Icons.Rounded.LiveTv),
-    DockTab("缓存", Icons.Rounded.DownloadForOffline),
+    DockTab("直播", CinemaIcons.LiveTv),
+    DockTab("缓存", CinemaIcons.DownloadForOffline),
     DockTab("我的", Icons.Rounded.Person)
 )
 

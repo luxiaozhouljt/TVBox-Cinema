@@ -22,19 +22,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.Cast
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material.icons.rounded.ViewModule
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -61,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.ui.cinema.components.CinemaEmptyState
 import com.github.tvbox.osc.ui.cinema.components.CinemaGlassPill
+import com.github.tvbox.osc.ui.cinema.components.CinemaIcons
 import com.github.tvbox.osc.ui.cinema.components.CinemaPillChip
 import com.github.tvbox.osc.ui.cinema.components.CinemaShimmerGrid
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTheme
@@ -194,7 +185,7 @@ private fun DetailCinemaSheet(
                     .background(CinemaTokens.Bg)
             ) {
                 CinemaEmptyState(
-                    icon = Icons.Rounded.ErrorOutline,
+                    icon = CinemaIcons.ErrorOutline,
                     title = "暂无影片详情数据",
                     subtitle = "当前源可能暂时不可访问，可重试或切换其他片源",
                     actionLabel = "重新加载",
@@ -271,13 +262,13 @@ private fun DetailCinemaSheet(
                         ) {
                             CinemaGlassPill(
                                 text = "来源：${state.siteName.ifBlank { "默认源" }}",
-                                trailingIcon = Icons.Rounded.SwapHoriz,
+                                trailingIcon = CinemaIcons.SwapHoriz,
                                 onClick = callbacks::onSwitchSourceSite
                             )
                             if (state.isPrivateBrowsing) {
                                 CinemaGlassPill(
                                     text = "无痕",
-                                    leadingIcon = Icons.Rounded.VisibilityOff,
+                                    leadingIcon = CinemaIcons.VisibilityOff,
                                     onClick = callbacks::onPrivateTip
                                 )
                             }
@@ -354,7 +345,7 @@ private fun DetailCinemaSheet(
                             contentPadding = PaddingValues(horizontal = 10.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Fullscreen,
+                                imageVector = CinemaIcons.Fullscreen,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -363,21 +354,21 @@ private fun DetailCinemaSheet(
                         }
 
                         DetailActionTile(
-                            icon = if (state.isCollected) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                            icon = if (state.isCollected) CinemaIcons.Bookmark else CinemaIcons.BookmarkBorder,
                             label = if (state.isCollected) "已收藏" else "收藏",
                             highlighted = state.isCollected,
                             onClick = callbacks::onToggleCollect,
                             modifier = Modifier.weight(1f)
                         )
                         DetailActionTile(
-                            icon = Icons.Rounded.Download,
+                            icon = CinemaIcons.Download,
                             label = "缓存",
                             highlighted = false,
                             onClick = callbacks::onDownload,
                             modifier = Modifier.weight(1f)
                         )
                         DetailActionTile(
-                            icon = Icons.Rounded.Cast,
+                            icon = CinemaIcons.Cast,
                             label = "投屏",
                             highlighted = false,
                             onClick = callbacks::onCast,
@@ -413,7 +404,7 @@ private fun DetailCinemaSheet(
                 if (!state.hasPlaylist) {
                     item {
                         CinemaEmptyState(
-                            icon = Icons.Rounded.ErrorOutline,
+                            icon = CinemaIcons.ErrorOutline,
                             title = "暂无可播放线路",
                             subtitle = "点击上方来源按钮切换其他片源站点"
                         )
@@ -442,7 +433,7 @@ private fun DetailCinemaSheet(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.SwapHoriz,
+                                            imageVector = CinemaIcons.SwapHoriz,
                                             contentDescription = null,
                                             tint = CinemaTokens.Gold,
                                             modifier = Modifier.size(15.dp)
@@ -513,7 +504,7 @@ private fun DetailCinemaSheet(
                                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.SwapVert,
+                                            imageVector = CinemaIcons.SwapVert,
                                             contentDescription = null,
                                             tint = CinemaTokens.Gold,
                                             modifier = Modifier.size(15.dp)
@@ -533,7 +524,7 @@ private fun DetailCinemaSheet(
                                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.ViewModule,
+                                            imageVector = CinemaIcons.ViewModule,
                                             contentDescription = null,
                                             tint = CinemaTokens.Gold,
                                             modifier = Modifier.size(15.dp)
