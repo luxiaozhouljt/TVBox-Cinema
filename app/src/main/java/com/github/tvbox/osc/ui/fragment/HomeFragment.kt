@@ -354,11 +354,18 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
     }
 
     private fun openHistoryDetail(vod: VodInfo) {
-        val bundle = Bundle().apply {
-            putString("id", vod.id)
-            putString("sourceKey", vod.sourceKey)
+        if (!vod.sourceKey.isNullOrEmpty() && ApiConfig.get().getSource(vod.sourceKey) != null) {
+            val bundle = Bundle().apply {
+                putString("id", vod.id)
+                putString("sourceKey", vod.sourceKey)
+            }
+            jumpActivity(DetailActivity::class.java, bundle)
+        } else if (!vod.name.isNullOrBlank()) {
+            ToastUtils.showShort("当前订阅不含原站点，已按片名跳转搜索")
+            openSearchFor(vod.name)
+        } else {
+            ToastUtils.showShort("当前订阅未找到该片源")
         }
-        jumpActivity(DetailActivity::class.java, bundle)
     }
 
     private fun openSearchFor(title: String) {
