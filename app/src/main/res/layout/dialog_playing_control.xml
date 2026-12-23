@@ -1,0 +1,308 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 播放控制弹窗:全部选项为 M3 官方 FilterChip（AppChip 样式），选中态由 Java setSelected 驱动 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="?attr/colorSurface">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none"
+        android:paddingHorizontal="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="倍速"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="10dp"
+                android:layout_marginTop="16dp"/>
+
+            <HorizontalScrollView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:scrollbars="none">
+                <LinearLayout
+                    android:id="@+id/container_speed"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <com.github.tvbox.osc.ui.widget.FilterChip
+                        android:id="@+id/speed0"
+                        style="@style/AppChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:text="x0.5" />
+
+                    <com.github.tvbox.osc.ui.widget.FilterChip
+                        android:id="@+id/speed1"
+                        style="@style/AppChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:text="x1.0" />
+
+                    <com.github.tvbox.osc.ui.widget.FilterChip
+                        android:id="@+id/speed1a"
+                        style="@style/AppChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:text="x1.25" />
+
+                    <com.github.tvbox.osc.ui.widget.FilterChip
+                        android:id="@+id/speed2"
+                        style="@style/AppChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:text="x1.5" />
+
+                    <com.github.tvbox.osc.ui.widget.FilterChip
+                        android:id="@+id/speed3"
+                        style="@style/AppChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:text="x2.0" />
+
+                    <com.github.tvbox.osc.ui.widget.FilterChip
+                        android:id="@+id/speed4"
+                        style="@style/AppChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:text="x2.5" />
+
+                    <com.github.tvbox.osc.ui.widget.FilterChip
+                        android:id="@+id/speed5"
+                        style="@style/AppChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:text="x3.0" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="10dp"
+                android:text="缩放"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                />
+
+            <com.github.tvbox.osc.ui.widget.FilterChip
+                android:id="@+id/scale"
+                style="@style/AppChip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:closeIcon="@drawable/ic_change_20"
+                app:closeIconVisible="true"
+                app:closeIconStartPadding="8dp"
+                tools:text="16:9"
+                />
+
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="10dp"
+                android:text="跳过片头/片尾"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="16sp"
+                android:textStyle="bold"/>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <ImageView
+                    android:id="@+id/decrease_start"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:src="@drawable/icon_back"
+                    app:tint="?attr/colorOnSurface"
+                    />
+                <com.github.tvbox.osc.ui.widget.FilterChip
+                    android:id="@+id/play_time_start"
+                    style="@style/AppChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="8dp"
+                    tools:text="片头" />
+                <ImageView
+                    android:id="@+id/increase_start"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:src="@drawable/icon_pre"
+                    app:tint="?attr/colorOnSurface"
+                    />
+
+                <ImageView
+                    android:id="@+id/decrease_end"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:src="@drawable/icon_back"
+                    app:tint="?attr/colorOnSurface"
+                    android:layout_marginStart="10dp"
+                    />
+                <com.github.tvbox.osc.ui.widget.FilterChip
+                    android:id="@+id/play_time_end"
+                    style="@style/AppChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="8dp"
+                    tools:text="片尾" />
+                <ImageView
+                    android:id="@+id/increase_end"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:src="@drawable/icon_pre"
+                    app:tint="?attr/colorOnSurface"
+                    />
+
+                <com.github.tvbox.osc.ui.widget.FilterChip
+                    android:id="@+id/start_end_reset"
+                    style="@style/AppChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_marginStart="10dp"
+                    android:text="重置" />
+            </LinearLayout>
+
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="10dp"
+                android:text="播放器"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="16sp"
+                android:textStyle="bold"/>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <com.github.tvbox.osc.ui.widget.FilterChip
+                    android:id="@+id/player"
+                    style="@style/AppChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    app:closeIcon="@drawable/ic_change_20"
+                    app:closeIconVisible="true"
+                    app:closeIconStartPadding="8dp"
+                    tools:text="EXO" />
+
+                <com.github.tvbox.osc.ui.widget.FilterChip
+                    android:id="@+id/decode"
+                    style="@style/AppChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    app:closeIcon="@drawable/ic_change_20"
+                    app:closeIconVisible="true"
+                    app:closeIconStartPadding="8dp"
+                    tools:text="硬解" />
+
+
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="10dp"
+                android:text="其他"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="16sp"
+                android:textStyle="bold"/>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="20dp">
+                <com.github.tvbox.osc.ui.widget.FilterChip
+                    android:id="@+id/landscape_portrait"
+                    style="@style/AppChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="横竖屏"
+                    android:visibility="gone"
+                    tools:visibility="visible"
+                    />
+
+                <com.github.tvbox.osc.ui.widget.FilterChip
+                    android:id="@+id/subtitle"
+                    style="@style/AppChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="字幕" />
+
+                <com.github.tvbox.osc.ui.widget.FilterChip
+                    android:id="@+id/voice"
+                    style="@style/AppChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="音轨" />
+
+
+                <com.github.tvbox.osc.ui.widget.FilterChip
+                    android:id="@+id/replay"
+                    style="@style/AppChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="重播" />
+
+                <com.github.tvbox.osc.ui.widget.FilterChip
+                    android:id="@+id/refresh"
+                    style="@style/AppChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="刷新" />
+
+                <com.github.tvbox.osc.ui.widget.FilterChip
+                    android:id="@+id/download"
+                    style="@style/AppChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="下载"
+                    android:visibility="gone"
+                    tools:visibility="visible"/>
+
+            </LinearLayout>
+
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

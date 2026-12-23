@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <color name="launch_bg">#101012</color>
+    <color name="bg_gray">#212121</color>
+    <color name="bg_popup">#2a2d32</color>
+
+    <color name="text_foreground">#FFFFFF</color>
+    <color name="text_sub_foreground">#AFAFAF</color>
+
+    <!-- Material 3 深色色板已迁移到 values-night/colors_m3.xml（官方 HCT 算法生成） -->
+</resources>

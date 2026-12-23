@@ -1,0 +1,259 @@
+package com.github.tvbox.osc.base;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.res.AssetManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.PermissionChecker;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+
+import com.blankj.utilcode.util.ActivityUtils;
+import com.blankj.utilcode.util.AppUtils;
+import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.callback.EmptyCallback;
+import com.github.tvbox.osc.callback.LoadingCallback;
+import com.github.tvbox.osc.event.RefreshEvent;
+import com.github.tvbox.osc.ui.activity.DetailActivity;
+import com.github.tvbox.osc.util.AppManager;
+import com.github.tvbox.osc.util.HawkConfig;
+import com.github.tvbox.osc.util.Utils;
+import com.gyf.immersionbar.ImmersionBar;
+import com.google.android.material.appbar.MaterialToolbar;
+import com.kingja.loadsir.callback.Callback;
+import com.kingja.loadsir.core.LoadService;
+import com.kingja.loadsir.core.LoadSir;
+import com.lxj.xpopup.XPopup;
+import com.lxj.xpopup.impl.LoadingPopupView;
+import com.orhanobut.hawk.Hawk;
+
+import org.greenrobot.eventbus.EventBus;
+import org.greenrobot.eventbus.Subscribe;
+import org.greenrobot.eventbus.ThreadMode;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+
+import me.jessyan.autosize.internal.CustomAdapt;
+
+public abstract class BaseActivity extends AppCompatActivity implements CustomAdapt {
+    protected Context mContext;
+    private LoadService mLoadService;
+
+    private ImmersionBar mImmersionBar;
+    private LoadingPopupView loadingPopup;
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        EventBus.getDefault().register(this);
+
+        if (getLayoutResID()==-1){
+            initVb();
+        }else {
+            setContentView(getLayoutResID());
+        }
+        mContext = this;
+        AppManager.getInstance().addActivity(this);
+        initStatusBar();
+        init();
+        if (!App.getInstance().isNormalStart){
+            AppUtils.relaunchApp(true);
+        }
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void refresh(RefreshEvent event) {
+
+    }
+
+
+    private void initStatusBar(){
+        MaterialToolbar toolbar = findToolbar(getWindow().getDecorView().findViewById(android.R.id.content));
+        ImmersionBar.with(this)
+                .statusBarDarkFont(!Utils.isDarkTheme())
+                .titleBar(toolbar)
+                .navigationBarColor(android.R.color.transparent)
+                .init();
+        // 工具栏返回键默认退出本页,页面在 init() 里自行 setNavigationOnClickListener 可覆盖
+        if (toolbar != null) {
+            toolbar.setNavigationOnClickListener(v -> finish());
+        }
+        // 全面屏(手势小白条)适配:内容延伸到导航栏下,导航栏透明,由各页面用 insets 避让
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        applyNavigationBarInset();
+    }
+
+    /**
+     * 默认给内容区加导航栏(手势条)高度的下内边距,页面底部内容不被小白条遮挡,
+     * 遮挡区域透出页面背景色自然融合;全屏播放页覆写 autoNavigationBarInset 返回 false 自行处理
+     */
+    private void applyNavigationBarInset() {
+        if (!autoNavigationBarInset()) return;
+        View content = findViewById(android.R.id.content);
+        ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
+            int nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            if (v.getPaddingBottom() != nav) v.setPadding(0, 0, 0, nav);
+            return insets;
+        });
+        // insets 沿视图树下发可能被中间层级消费或错过(真机实测主页 bottom_nav 收不到),
+        // 首帧布局完成后不依赖分发、直接从 window 根再兜底取一次,两处幂等
+        content.post(() -> {
+            WindowInsetsCompat root = ViewCompat.getRootWindowInsets(content);
+            if (root == null) return;
+            int nav = root.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            if (content.getPaddingBottom() != nav) content.setPadding(0, 0, 0, nav);
+        });
+    }
+
+    protected boolean autoNavigationBarInset() {
+        return true;
+    }
+
+    /**
+     * 递归查找视图树中的 MaterialToolbar(沉浸栏会把它当标题栏处理状态栏高度)
+     */
+    private MaterialToolbar findToolbar(ViewGroup group) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View view = group.getChildAt(i);
+            if ((view instanceof MaterialToolbar)) {
+                return (MaterialToolbar) view;
+            } else if (view instanceof ViewGroup) {
+                MaterialToolbar toolbar = findToolbar((ViewGroup) view);
+                if (toolbar != null) {
+                    return toolbar;
+                }
+            }
+        }
+        return null;
+    }
+
+
+    public boolean hasPermission(String permission) {
+        boolean has = true;
+        try {
+            has = PermissionChecker.checkSelfPermission(this, permission) == PermissionChecker.PERMISSION_GRANTED;
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return has;
+    }
+
+    protected abstract int getLayoutResID();
+
+    protected abstract void init();
+
+    protected void initVb() {
+
+    }
+
+    protected void setLoadSir(View view) {
+        if (mLoadService == null) {
+            mLoadService = LoadSir.getDefault().register(view, new Callback.OnReloadListener() {
+                @Override
+                public void onReload(View v) {
+                }
+            });
+        }
+    }
+
+    protected void showLoading() {
+        if (mLoadService != null) {
+            mLoadService.showCallback(LoadingCallback.class);
+        }
+    }
+
+    protected void showEmpty() {
+        if (null != mLoadService) {
+            mLoadService.showCallback(EmptyCallback.class);
+        }
+    }
+
+    protected void showSuccess() {
+        if (null != mLoadService) {
+            mLoadService.showSuccess();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        EventBus.getDefault().unregister(this);
+        AppManager.getInstance().finishActivity(this);
+    }
+
+    public void jumpActivity(Class<? extends BaseActivity> clazz) {
+        Intent intent = new Intent(mContext, clazz);
+        startActivity(intent);
+    }
+
+    public void jumpActivity(Class<? extends BaseActivity> clazz, Bundle bundle) {
+        if (DetailActivity.class.isAssignableFrom(clazz) && Hawk.get(HawkConfig.BACKGROUND_PLAY_TYPE, 0) == 2) {
+            //1.重新打开singleTask的页面(关闭小窗) 2.关闭画中画，重进detail再开启画中画会闪退
+            ActivityUtils.finishActivity(DetailActivity.class);
+        }
+        Intent intent = new Intent(mContext, clazz);
+        intent.putExtras(bundle);
+        startActivity(intent);
+    }
+
+    protected String getAssetText(String fileName) {
+        StringBuilder stringBuilder = new StringBuilder();
+        try {
+            AssetManager assets = getAssets();
+            BufferedReader bf = new BufferedReader(new InputStreamReader(assets.open(fileName)));
+            String line;
+            while ((line = bf.readLine()) != null) {
+                stringBuilder.append(line);
+            }
+            return stringBuilder.toString();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        return "";
+    }
+
+    @Override
+    public float getSizeInDp() {
+        return isBaseOnWidth() ? 360 : 720;
+    }
+
+    @Override
+    public boolean isBaseOnWidth() {
+        return true;
+    }
+
+
+    /**
+     * 显示加载框
+     */
+    public void showLoadingDialog() {
+        if (loadingPopup == null) {
+            loadingPopup = new XPopup.Builder(this)
+                    .isLightNavigationBar(true)
+                    .hasShadowBg(false)
+                    .asLoading();
+        }
+        loadingPopup.show();
+    }
+
+    /**
+     * 隐藏加载框
+     */
+    public void dismissLoadingDialog() {
+        if (loadingPopup != null && loadingPopup.isShow()) {
+            loadingPopup.dismiss();
+        }
+    }
+
+}
