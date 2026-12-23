@@ -19,6 +19,7 @@ public class Async {
     }
 
     private CompletableFuture<Object> call(JSObject object, String name, Object[] args) {
+        if (object == null) return empty();
         JSFunction function = object.getJSFunction(name);
         if (function == null) return empty();
         Object result = function.call(args);
@@ -36,12 +37,13 @@ public class Async {
         JSObject promise = (JSObject) result;
         JSFunction then = promise.getJSFunction("then");
         if (then != null) then.call(callback);
+        else future.complete(null);
     }
 
     private final JSCallFunction callback = new JSCallFunction() {
         @Override
         public Object call(Object... args) {
-            future.complete(args[0]);
+            future.complete(args != null && args.length > 0 ? args[0] : null);
             return null;
         }
     };

@@ -518,6 +518,8 @@ private fun HeroSpotlightCard(
             url = video.pic,
             contentDescription = video.name,
             contentScale = ContentScale.Crop,
+            targetWidth = 720,
+            targetHeight = 420,
             modifier = Modifier.fillMaxSize()
         )
         // 电影暗角渐变遮罩

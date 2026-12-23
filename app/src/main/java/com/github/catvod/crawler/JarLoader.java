@@ -25,6 +25,7 @@ public class JarLoader {
     private ConcurrentHashMap<String, DexClassLoader> classLoaders = new ConcurrentHashMap<>();
     private ConcurrentHashMap<String, Method> proxyMethods = new ConcurrentHashMap<>();
     private ConcurrentHashMap<String, Spider> spiders = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Object> spiderLocks = new ConcurrentHashMap<>();
     private volatile String recentJarKey = "";
 
     /**
@@ -82,8 +83,8 @@ public class JarLoader {
         return success;
     }
 
-    private DexClassLoader loadJarInternal(String jar, String md5, String key) {
-        if (classLoaders.contains(key))
+    private synchronized DexClassLoader loadJarInternal(String jar, String md5, String key) {
+        if (classLoaders.containsKey(key))
             return classLoaders.get(key);
         File cache = new File(App.getInstance().getFilesDir().getAbsolutePath() + "/" + key + ".jar");
         if (!md5.isEmpty()) {
@@ -92,66 +93,81 @@ public class JarLoader {
                 return classLoaders.get(key);
             }
         }
+        File tmpFile = new File(cache.getAbsolutePath() + ".tmp");
         try {
             Response response = OkGo.<File>get(jar).execute();
-            InputStream is = response.body().byteStream();
-            OutputStream os = new FileOutputStream(cache);
-            try {
-                byte[] buffer = new byte[2048];
+            if (!response.isSuccessful() || response.body() == null) {
+                response.close();
+                return classLoaders.get(key);
+            }
+            try (Response resp = response;
+                 InputStream is = resp.body().byteStream();
+                 OutputStream os = new FileOutputStream(tmpFile)) {
+                byte[] buffer = new byte[4096];
                 int length;
                 while ((length = is.read(buffer)) > 0) {
                     os.write(buffer, 0, length);
                 }
-            } finally {
-                try {
-                    is.close();
-                    os.close();
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
+                os.flush();
+            }
+            if (cache.exists()) {
+                cache.delete();
+            }
+            if (!tmpFile.renameTo(cache)) {
+                tmpFile.delete();
+                return classLoaders.get(key);
             }
             loadClassLoader(cache.getAbsolutePath(), key);
             return classLoaders.get(key);
         } catch (Throwable e) {
+            if (tmpFile.exists()) {
+                tmpFile.delete();
+            }
             e.printStackTrace();
         }
         return null;
     }
 
     public Spider getSpider(String key, String cls, String ext, String jar) {
+        if (key == null || cls == null) return new SpiderNull();
+        String safeJar = jar == null ? "" : jar;
         String clsKey = cls.replace("csp_", "");
         String jarUrl = "";
         String jarMd5 = "";
         String jarKey = "";
-        if (jar.isEmpty()) {
+        if (safeJar.isEmpty()) {
             jarKey = "main";
         } else {
-            String[] urls = jar.split(";md5;");
+            String[] urls = safeJar.split(";md5;");
             jarUrl = urls[0];
             jarKey = MD5.string2MD5(jarUrl);
             jarMd5 = urls.length > 1 ? urls[1].trim() : "";
         }
         recentJarKey = jarKey;
-        if (spiders.containsKey(key))
-            return spiders.get(key);
-        DexClassLoader classLoader = null;
-        if (jarKey.equals("main"))
-            classLoader = classLoaders.get("main");
-        else {
-            classLoader = loadJarInternal(jarUrl, jarMd5, jarKey);
-        }
-        if (classLoader == null)
-            return new SpiderNull();
-        try {
-            Spider sp = (Spider) classLoader.loadClass("com.github.catvod.spider." + clsKey).newInstance();
-            sp.init(App.getInstance(), ext);
-//            if (!jar.isEmpty()) {
-//                sp.homeContent(false); // 增加此行 应该可以解决部分写的有问题源的历史记录问题 但会增加这个源的首次加载时间 不需要可以已删掉
-//            }
-            spiders.put(key, sp);
-            return sp;
-        } catch (Throwable th) {
-            th.printStackTrace();
+        Spider existing = spiders.get(key);
+        if (existing != null)
+            return existing;
+        Object lock = spiderLocks.computeIfAbsent(key, k -> new Object());
+        synchronized (lock) {
+            existing = spiders.get(key);
+            if (existing != null)
+                return existing;
+            DexClassLoader classLoader;
+            if (jarKey.equals("main"))
+                classLoader = classLoaders.get("main");
+            else {
+                classLoader = loadJarInternal(jarUrl, jarMd5, jarKey);
+            }
+            if (classLoader == null)
+                return new SpiderNull();
+            try {
+                Spider sp = (Spider) classLoader.loadClass("com.github.catvod.spider." + clsKey).newInstance();
+                sp.init(App.getInstance(), ext);
+                spiders.put(key, sp);
+                return sp;
+            } catch (Throwable th) {
+                th.printStackTrace();
+            }
         }
         return new SpiderNull();
     }

@@ -90,6 +90,11 @@ public class SourceViewModel extends ViewModel {
     }
 
     public static final ExecutorService spThreadPool = Executors.newSingleThreadExecutor();
+    private static final ExecutorService searchSpiderPool = Executors.newFixedThreadPool(8, r -> {
+        Thread t = new Thread(r, "tvbox-search-spider");
+        t.setDaemon(true);
+        return t;
+    });
 
     // homeContent
     public void getSort(String sourceKey) {
@@ -604,19 +609,30 @@ public class SourceViewModel extends ViewModel {
     // searchContent
     public void getSearch(String sourceKey, String wd) {
         SourceBean sourceBean = ApiConfig.get().getSource(sourceKey);
+        if (sourceBean == null) {
+            EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_SEARCH_RESULT, null));
+            return;
+        }
         int type = sourceBean.getType();
         if (type == 3) {
+            Future<String> future = null;
             try {
-                Spider sp = ApiConfig.get().getCSP(sourceBean);
-                String search = sp.searchContent(wd, false);
-                if(!TextUtils.isEmpty(search)){
+                future = searchSpiderPool.submit(() -> {
+                    Spider sp = ApiConfig.get().getCSP(sourceBean);
+                    return sp.searchContent(wd, false);
+                });
+                String search = future.get(10, TimeUnit.SECONDS);
+                if (!TextUtils.isEmpty(search)) {
                     json(searchResult, search, sourceBean.getKey());
                 } else {
-                    json(searchResult, "", sourceBean.getKey());
+                    EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_SEARCH_RESULT, null));
                 }
             } catch (Throwable th) {
+                if (future != null) {
+                    future.cancel(true);
+                }
                 th.printStackTrace();
-                json(searchResult, "", sourceBean.getKey());
+                EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_SEARCH_RESULT, null));
             }
         } else if (type == 0 || type == 1) {
             OkGo.<String>get(sourceBean.getApi())
@@ -682,7 +698,7 @@ public class SourceViewModel extends ViewModel {
                     }
                 });
         } else {
-            searchResult.postValue(null);
+            EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_SEARCH_RESULT, null));
         }
     }
     // searchContent

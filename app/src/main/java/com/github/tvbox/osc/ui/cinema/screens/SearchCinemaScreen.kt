@@ -453,12 +453,15 @@ private fun SearchAggregatedCard(
                     )
                 }
 
-                // 多源快捷入口胶囊
+                // 多源快捷入口胶囊（单卡片最多展示 6 个源，其余折叠提示防大订阅撑爆布局）
+                val maxChips = 6
+                val visibleHits = group.hits.take(maxChips)
+                val extraCount = group.hits.size - visibleHits.size
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    group.hits.forEachIndexed { idx, hit ->
+                    visibleHits.forEachIndexed { idx, hit ->
                         val label = buildString {
                             append(hit.siteName.ifBlank { "线路${idx + 1}" })
                             if (!hit.video.note.isNullOrBlank() && idx > 0) {
@@ -492,6 +495,22 @@ private fun SearchAggregatedCard(
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (extraCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(CinemaTokens.SurfaceElevated)
+                                .border(0.75.dp, CinemaTokens.CardBorder, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "+$extraCount 源",
+                                color = CinemaTokens.TextMuted,
+                                fontSize = 11.sp,
+                                maxLines = 1
                             )
                         }
                     }

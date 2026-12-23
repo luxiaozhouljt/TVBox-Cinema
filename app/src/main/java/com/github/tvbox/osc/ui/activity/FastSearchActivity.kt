@@ -1,6 +1,8 @@
 package com.github.tvbox.osc.ui.activity
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.TextUtils
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -35,6 +37,10 @@ import java.util.concurrent.atomic.AtomicInteger
 class FastSearchActivity : BaseVbActivity<ActivityFastSearchBinding>() {
 
     companion object {
+        private const val SEARCH_CONCURRENCY = 4
+        private const val MAX_HITS_PER_SITE = 40
+        private const val MAX_TOTAL_HITS = 500
+        private const val UI_FLUSH_INTERVAL_MS = 150L
         private var mCheckSources: HashMap<String, String>? = null
         fun setCheckedSourcesForSearch(checkedSources: HashMap<String, String>?) {
             mCheckSources = checkedSources
@@ -43,11 +49,21 @@ class FastSearchActivity : BaseVbActivity<ActivityFastSearchBinding>() {
 
     private lateinit var sourceViewModel: SourceViewModel
     private val uiState = mutableStateOf(SearchCinemaUiState())
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var searchTitle: String = ""
     private val keyToName = HashMap<String, String>()
+    private val pendingHits = ArrayList<SearchHitItem>()
+    private val seenHitKeys = HashSet<String>()
+    private var totalAcceptedHits = 0
+    private var flushScheduled = false
     private var searchExecutorService: ExecutorService? = null
     private var pauseRunnable: MutableList<Runnable>? = null
     private val allRunCount = AtomicInteger(0)
+
+    private val flushHitsRunnable = Runnable {
+        flushScheduled = false
+        flushPendingHits()
+    }
 
     override fun init() {
         sourceViewModel = ViewModelProvider(this).get(SourceViewModel::class.java)
@@ -102,7 +118,7 @@ class FastSearchActivity : BaseVbActivity<ActivityFastSearchBinding>() {
         super.onResume()
         val paused = pauseRunnable
         if (!paused.isNullOrEmpty()) {
-            searchExecutorService = Executors.newFixedThreadPool(10)
+            searchExecutorService = Executors.newFixedThreadPool(SEARCH_CONCURRENCY)
             allRunCount.set(paused.size)
             for (runnable in paused) {
                 searchExecutorService?.execute(runnable)
@@ -110,6 +126,7 @@ class FastSearchActivity : BaseVbActivity<ActivityFastSearchBinding>() {
             paused.clear()
             pauseRunnable = null
         } else if (uiState.value.isSearching && searchExecutorService == null) {
+            flushPendingHits()
             uiState.value = uiState.value.copy(isSearching = false)
         }
     }
@@ -192,6 +209,9 @@ class FastSearchActivity : BaseVbActivity<ActivityFastSearchBinding>() {
 
         searchTitle = title
         keyToName.clear()
+        pendingHits.clear()
+        seenHitKeys.clear()
+        totalAcceptedHits = 0
         uiState.value = uiState.value.copy(
             query = title,
             hasSearched = true,
@@ -223,7 +243,7 @@ class FastSearchActivity : BaseVbActivity<ActivityFastSearchBinding>() {
         }
 
         allRunCount.set(siteKeys.size)
-        searchExecutorService = Executors.newFixedThreadPool(10)
+        searchExecutorService = Executors.newFixedThreadPool(SEARCH_CONCURRENCY)
         for (key in siteKeys) {
             searchExecutorService?.execute {
                 try {
@@ -259,34 +279,60 @@ class FastSearchActivity : BaseVbActivity<ActivityFastSearchBinding>() {
         return tokens.all { token -> haystack.contains(token, ignoreCase = true) }
     }
 
+    private fun flushPendingHits() {
+        if (pendingHits.isEmpty()) return
+        val batch = ArrayList(pendingHits)
+        pendingHits.clear()
+        uiState.value = uiState.value.copy(
+            allHits = uiState.value.allHits + batch
+        )
+    }
+
+    private fun scheduleHitsFlush() {
+        if (flushScheduled) return
+        flushScheduled = true
+        mainHandler.postDelayed(flushHitsRunnable, UI_FLUSH_INTERVAL_MS)
+    }
+
     private fun searchData(absXml: AbsXml?) {
         if (!uiState.value.hasSearched) return
         val videos = absXml?.movie?.videoList
-        if (!videos.isNullOrEmpty()) {
-            val matched = ArrayList<SearchHitItem>()
+        if (!videos.isNullOrEmpty() && totalAcceptedHits < MAX_TOTAL_HITS) {
+            var siteAdded = 0
             for (video in videos) {
+                if (siteAdded >= MAX_HITS_PER_SITE || totalAcceptedHits >= MAX_TOTAL_HITS) break
                 if (!matchSearchResult(video, searchTitle)) continue
+                val dedupKey = "${video.sourceKey}|${video.id}|${video.name}"
+                if (!seenHitKeys.add(dedupKey)) continue
                 val siteName = keyToName[video.sourceKey]
                     ?: ApiConfig.get().getSource(video.sourceKey)?.name
                     ?: video.sourceKey
                     ?: "默认源"
-                matched.add(SearchHitItem(video = video, siteName = siteName))
+                pendingHits.add(SearchHitItem(video = video, siteName = siteName))
+                siteAdded++
+                totalAcceptedHits++
             }
-            if (matched.isNotEmpty()) {
-                uiState.value = uiState.value.copy(
-                    allHits = uiState.value.allHits + matched
-                )
+            if (pendingHits.isNotEmpty()) {
+                scheduleHitsFlush()
             }
         }
         val remaining = allRunCount.decrementAndGet()
         if (remaining <= 0) {
             allRunCount.set(0)
+            mainHandler.removeCallbacks(flushHitsRunnable)
+            flushScheduled = false
+            flushPendingHits()
             uiState.value = uiState.value.copy(isSearching = false)
             OkGo.getInstance().cancelTag("search")
         }
     }
 
     private fun cancelSearchTasks() {
+        mainHandler.removeCallbacks(flushHitsRunnable)
+        flushScheduled = false
+        pendingHits.clear()
+        seenHitKeys.clear()
+        totalAcceptedHits = 0
         OkGo.getInstance().cancelTag("search")
         try {
             searchExecutorService?.shutdownNow()

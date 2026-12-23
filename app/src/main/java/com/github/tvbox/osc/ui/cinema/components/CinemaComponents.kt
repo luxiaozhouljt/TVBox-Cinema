@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.DecodeFormat
 import com.bumptech.glide.load.model.GlideUrl
 import com.bumptech.glide.load.model.LazyHeaders
 import com.bumptech.glide.request.target.CustomTarget
@@ -80,20 +81,22 @@ fun CinemaPosterImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
-    fallbackTitle: String? = null
+    fallbackTitle: String? = null,
+    targetWidth: Int = 320,
+    targetHeight: Int = 480
 ) {
     val context = LocalContext.current
     val appContext = remember(context) { context.applicationContext }
     var bitmap by remember(url) { mutableStateOf<Bitmap?>(null) }
 
-    DisposableEffect(url) {
+    DisposableEffect(url, targetWidth, targetHeight) {
         val raw = url?.trim().orEmpty()
         if (raw.isEmpty()) {
             bitmap = null
             return@DisposableEffect onDispose { }
         }
         val model: Any = buildGlideModel(raw)
-        val target = object : CustomTarget<Bitmap>(480, 720) {
+        val target = object : CustomTarget<Bitmap>(targetWidth, targetHeight) {
             override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
                 bitmap = resource
             }
@@ -109,6 +112,7 @@ fun CinemaPosterImage(
         try {
             Glide.with(appContext)
                 .asBitmap()
+                .format(DecodeFormat.PREFER_RGB_565)
                 .load(model)
                 .into(target)
         } catch (_: Throwable) {

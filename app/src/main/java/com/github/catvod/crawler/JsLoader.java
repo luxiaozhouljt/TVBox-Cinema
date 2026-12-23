@@ -11,6 +11,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -18,21 +20,34 @@ import dalvik.system.DexClassLoader;
 import okhttp3.Response;
 
 public class JsLoader {
+    private static final int MAX_ACTIVE_JS_SPIDERS = 6;
+    private static final Object LRU_LOCK = new Object();
+    private static final LinkedHashMap<String, Spider> spiderLru = new LinkedHashMap<>(16, 0.75f, true);
     private static ConcurrentHashMap<String, Spider> spiders = new ConcurrentHashMap<>();
     private static ConcurrentHashMap<String, Class<?>> classs = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Object> spiderLocks = new ConcurrentHashMap<>();
 
     public static void load() {
-        for (Spider spider : spiders.values()){
-            spider.cancelByTag();
-            spider.destroy();
+        synchronized (LRU_LOCK) {
+            for (Spider spider : spiders.values()) {
+                try {
+                    spider.cancelByTag();
+                    spider.destroy();
+                } catch (Throwable ignored) {
+                }
+            }
+            spiders.clear();
+            spiderLru.clear();
         }
-        spiders.clear();
         classs.clear();
     }
 
     public static void stopAll() {
-        for (Spider spider : spiders.values()){
-            spider.cancelByTag();
+        for (Spider spider : spiders.values()) {
+            try {
+                spider.cancelByTag();
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -70,8 +85,8 @@ public class JsLoader {
         return success;
     }
 
-    private Class<?> loadJarInternal(String jar, String md5, String key) {
-        if (classs.contains(key))
+    private synchronized Class<?> loadJarInternal(String jar, String md5, String key) {
+        if (classs.containsKey(key))
             return classs.get(key);
         File cache = new File(App.getInstance().getFilesDir().getAbsolutePath() + "/" + key + ".jar");
         if (!md5.isEmpty()) {
@@ -80,27 +95,36 @@ public class JsLoader {
                 return classs.get(key);
             }
         }
+        File tmpFile = new File(cache.getAbsolutePath() + ".tmp");
         try {
             Response response = OkGo.<File>get(jar).execute();
-            InputStream is = response.body().byteStream();
-            OutputStream os = new FileOutputStream(cache);
-            try {
-                byte[] buffer = new byte[2048];
+            if (!response.isSuccessful() || response.body() == null) {
+                response.close();
+                return classs.get(key);
+            }
+            try (Response resp = response;
+                 InputStream is = resp.body().byteStream();
+                 OutputStream os = new FileOutputStream(tmpFile)) {
+                byte[] buffer = new byte[4096];
                 int length;
                 while ((length = is.read(buffer)) > 0) {
                     os.write(buffer, 0, length);
                 }
-            } finally {
-                try {
-                    is.close();
-                    os.close();
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
+                os.flush();
+            }
+            if (cache.exists()) {
+                cache.delete();
+            }
+            if (!tmpFile.renameTo(cache)) {
+                tmpFile.delete();
+                return classs.get(key);
             }
             loadClassLoader(cache.getAbsolutePath(), key);
             return classs.get(key);
         } catch (Throwable e) {
+            if (tmpFile.exists()) {
+                tmpFile.delete();
+            }
             e.printStackTrace();
         }
         return null;
@@ -109,25 +133,57 @@ public class JsLoader {
 
 
     public Spider getSpider(String key, String api, String ext, String jar) {
+        if (key == null || api == null) return new SpiderNull();
+        String safeJar = jar == null ? "" : jar;
         Class<?> classLoader = null;
-        if (!jar.isEmpty()) {
-            String[] urls = jar.split(";md5;");
+        if (!safeJar.isEmpty()) {
+            String[] urls = safeJar.split(";md5;");
             String jarUrl = urls[0];
             String jarKey = MD5.string2MD5(jarUrl);
             String jarMd5 = urls.length > 1 ? urls[1].trim() : "";
             classLoader = loadJarInternal(jarUrl, jarMd5, jarKey);
         }
         recentJarKey = key;
-        if (spiders.containsKey(key))
-            return spiders.get(key);
-        try {
-            Spider sp = new JsSpider(key, api, classLoader);
-            sp.init(App.getInstance(), ext);
-            spiders.put(key, sp);
-            return sp;
-        } catch (Throwable th) {
-            th.printStackTrace();
-            LOG.e("QuJS", th);
+        synchronized (LRU_LOCK) {
+            Spider cached = spiderLru.get(key);
+            if (cached != null) return cached;
+        }
+        Object lock = spiderLocks.computeIfAbsent(key, k -> new Object());
+        synchronized (lock) {
+            synchronized (LRU_LOCK) {
+                Spider cached = spiderLru.get(key);
+                if (cached != null) return cached;
+            }
+            try {
+                Spider sp = new JsSpider(key, api, classLoader);
+                sp.init(App.getInstance(), ext);
+                Spider evicted = null;
+                synchronized (LRU_LOCK) {
+                    spiders.put(key, sp);
+                    spiderLru.put(key, sp);
+                    if (spiderLru.size() > MAX_ACTIVE_JS_SPIDERS) {
+                        Iterator<Map.Entry<String, Spider>> it = spiderLru.entrySet().iterator();
+                        if (it.hasNext()) {
+                            Map.Entry<String, Spider> oldest = it.next();
+                            if (!oldest.getKey().equals(key)) {
+                                it.remove();
+                                spiders.remove(oldest.getKey());
+                                evicted = oldest.getValue();
+                            }
+                        }
+                    }
+                }
+                if (evicted != null) {
+                    try {
+                        evicted.destroy();
+                    } catch (Throwable ignored) {
+                    }
+                }
+                return sp;
+            } catch (Throwable th) {
+                th.printStackTrace();
+                LOG.e("QuJS", th);
+            }
         }
         return new SpiderNull();
     }

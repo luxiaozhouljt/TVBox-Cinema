@@ -28,6 +28,8 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import java9.util.concurrent.CompletableFuture;
 
@@ -40,6 +42,9 @@ public class JsSpider extends Spider {
     private final String key;
     private final String api;
     private boolean cat;
+    private final AtomicInteger inFlightCalls = new AtomicInteger(0);
+    private volatile boolean pendingDestroy = false;
+    private volatile boolean destroyed = false;
 
     public JsSpider(String key, String api, Class<?> cls) throws Exception {
         this.key = "J" + MD5.encode(key);
@@ -61,8 +66,22 @@ public class JsSpider extends Spider {
     }
 
     private Object call(String func, Object... args) throws Exception {
-        //return executor.submit((FunCall.call(jsObject, func, args))).get();
-        return CompletableFuture.supplyAsync(() -> Async.run(jsObject, func, args), executor).join().get();
+        if (destroyed || pendingDestroy || jsObject == null || executor.isShutdown()) {
+            return "";
+        }
+        inFlightCalls.incrementAndGet();
+        try {
+            if (destroyed || jsObject == null || executor.isShutdown()) {
+                return "";
+            }
+            return CompletableFuture.supplyAsync(() -> Async.run(jsObject, func, args), executor)
+                    .join()
+                    .get(10, TimeUnit.SECONDS);
+        } finally {
+            if (inFlightCalls.decrementAndGet() == 0 && pendingDestroy) {
+                performDestroy();
+            }
+        }
     }
 
     private JSObject cfg(String ext) {
@@ -135,10 +154,33 @@ public class JsSpider extends Spider {
 
     @Override
     public void destroy() {
-        submit(() -> {
-            executor.shutdownNow();
-            ctx.destroy();
-        });
+        pendingDestroy = true;
+        cancelByTag();
+        if (inFlightCalls.get() == 0) {
+            performDestroy();
+        }
+    }
+
+    private synchronized void performDestroy() {
+        if (destroyed) return;
+        destroyed = true;
+        if (executor.isShutdown()) return;
+        try {
+            executor.execute(() -> {
+                try {
+                    if (ctx != null) {
+                        ctx.destroy();
+                        ctx = null;
+                    }
+                    jsObject = null;
+                } catch (Throwable ignored) {
+                } finally {
+                    executor.shutdown();
+                }
+            });
+        } catch (Throwable ignored) {
+            executor.shutdown();
+        }
     }
 
     private static final String SPIDER_STRING_CODE = "import * as spider from '%s'\n\n" +
