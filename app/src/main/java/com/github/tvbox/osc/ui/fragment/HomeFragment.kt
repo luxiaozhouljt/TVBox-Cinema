@@ -91,6 +91,7 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
                     onRetryCategory = { sortData -> loadCategoryPage(sortData, reset = true) },
                     onClickVideo = { video -> handleVideoClick(video) },
                     onLongClickVideo = { video -> openSearchFor(video.name.orEmpty()) },
+                    onQuickCollectVideo = { video -> toggleHeroCollect(video) },
                     onClickHistory = { vod -> openHistoryDetail(vod) }
                 )
             }
@@ -123,7 +124,7 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
                 ?: emptyList()
 
             uiState.value = uiState.value.copy(
-                siteName = homeBean?.name?.takeIf { it.isNotBlank() } ?: "TVBox",
+                siteName = homeBean?.name?.takeIf { it.isNotBlank() } ?: "LumaPlay",
                 activeSiteKey = homeKey,
                 isBootLoading = false,
                 bootError = null,
@@ -262,8 +263,8 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
 
     private fun loadContinueWatching() {
         lifecycleScope.launch {
-            val list = withContext(Dispatchers.IO) {
-                try {
+            val (list, collected) = withContext(Dispatchers.IO) {
+                val records = try {
                     RoomDataManger.getAllVodRecord(20).map { vod ->
                         if (!vod.playNote.isNullOrEmpty()) {
                             vod.note = vod.playNote
@@ -273,8 +274,58 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
                 } catch (_: Throwable) {
                     emptyList()
                 }
+                val keys = try {
+                    RoomDataManger.getAllVodCollect()
+                        ?.map { "${it.sourceKey.orEmpty()}_${it.vodId.orEmpty()}" }
+                        ?.toSet()
+                        ?: emptySet()
+                } catch (_: Throwable) {
+                    emptySet()
+                }
+                records to keys
             }
-            uiState.value = uiState.value.copy(continueWatching = list)
+            uiState.value = uiState.value.copy(
+                continueWatching = list,
+                collectedKeys = collected
+            )
+        }
+    }
+
+    private fun toggleHeroCollect(video: Movie.Video) {
+        val sourceKey = video.sourceKey?.takeIf { it.isNotBlank() }
+            ?: ApiConfig.get().homeSourceBean?.key
+            ?: ""
+        val vodId = video.id.orEmpty()
+        if (sourceKey.isEmpty() || vodId.isEmpty()) {
+            handleVideoClick(video)
+            return
+        }
+        val key = "${sourceKey}_${vodId}"
+        lifecycleScope.launch {
+            val added = withContext(Dispatchers.IO) {
+                try {
+                    val info = VodInfo().apply {
+                        id = vodId
+                        name = video.name
+                        pic = video.pic
+                    }
+                    if (RoomDataManger.isVodCollect(sourceKey, vodId)) {
+                        RoomDataManger.deleteVodCollect(sourceKey, info)
+                        false
+                    } else {
+                        RoomDataManger.insertVodCollect(sourceKey, info)
+                        true
+                    }
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+            if (added != null) {
+                val next = uiState.value.collectedKeys.toMutableSet()
+                if (added) next.add(key) else next.remove(key)
+                uiState.value = uiState.value.copy(collectedKeys = next)
+                ToastUtils.showShort(if (added) "已加入我的收藏" else "已移出收藏")
+            }
         }
     }
 

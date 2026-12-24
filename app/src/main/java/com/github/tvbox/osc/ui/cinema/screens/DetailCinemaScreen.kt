@@ -2,11 +2,12 @@ package com.github.tvbox.osc.ui.cinema.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -50,10 +50,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.ui.cinema.components.CinemaEmptyState
-import com.github.tvbox.osc.ui.cinema.components.CinemaGlassPill
 import com.github.tvbox.osc.ui.cinema.components.CinemaIcons
 import com.github.tvbox.osc.ui.cinema.components.CinemaPillChip
 import com.github.tvbox.osc.ui.cinema.components.CinemaShimmerGrid
+import com.github.tvbox.osc.ui.cinema.components.CinemaSpecBadge
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTheme
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTokens
 
@@ -133,6 +133,7 @@ class DetailCinemaController(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailCinemaSheet(
     state: DetailCinemaUiState,
@@ -145,6 +146,9 @@ private fun DetailCinemaSheet(
     }
     val selectedEpisodeIdx = remember(state.episodes) {
         state.episodes.indexOfFirst { it.selected }.coerceAtLeast(0)
+    }
+    val selectedEpisodeName = remember(state.episodes, selectedEpisodeIdx) {
+        state.episodes.getOrNull(selectedEpisodeIdx)?.name.orEmpty()
     }
     var selectedSegment by remember(state.flags, state.episodes.size, selectedEpisodeIdx) {
         mutableIntStateOf(if (segmentCount > 0) (selectedEpisodeIdx / segmentSize).coerceIn(0, segmentCount - 1) else 0)
@@ -162,18 +166,18 @@ private fun DetailCinemaSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.65f)
-                        .height(22.dp)
+                        .height(24.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(CinemaTokens.Surface)
                 )
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.45f)
-                        .height(14.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(CinemaTokens.Surface)
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 CinemaShimmerGrid(columns = 3, rows = 2)
             }
         }
@@ -216,63 +220,22 @@ private fun DetailCinemaSheet(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(CinemaTokens.Bg),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. 标题与元信息
+                // 1. 电影级标题 + 元信息 + STRICHKA 规格小方标行
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = state.title.ifBlank { "未知影片" },
-                                color = Color.White,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (state.remark.isNotBlank()) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(CinemaTokens.GoldSoft)
-                                        .border(0.75.dp, CinemaTokens.GoldBorder, RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = state.remark,
-                                        color = CinemaTokens.GoldBright,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            CinemaGlassPill(
-                                text = "来源：${state.siteName.ifBlank { "默认源" }}",
-                                trailingIcon = CinemaIcons.SwapHoriz,
-                                onClick = callbacks::onSwitchSourceSite
-                            )
-                            if (state.isPrivateBrowsing) {
-                                CinemaGlassPill(
-                                    text = "无痕",
-                                    leadingIcon = CinemaIcons.VisibilityOff,
-                                    onClick = callbacks::onPrivateTip
-                                )
-                            }
-                        }
+                        Text(
+                            text = state.title.ifBlank { "未知影片" },
+                            color = CinemaTokens.TextPrimary,
+                            fontSize = 24.sp,
+                            lineHeight = 29.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = (-0.45).sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
 
                         if (state.metaLine.isNotBlank()) {
                             Text(
@@ -284,108 +247,156 @@ private fun DetailCinemaSheet(
                             )
                         }
 
-                        if (state.description.isNotBlank() || state.directorActorLine.isNotBlank()) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(CinemaTokens.Surface)
-                                    .border(0.75.dp, CinemaTokens.CardBorder, RoundedCornerShape(12.dp))
-                                    .clickable { synopsisExpanded = !synopsisExpanded }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                if (state.directorActorLine.isNotBlank() && synopsisExpanded) {
-                                    Text(
-                                        text = state.directorActorLine,
-                                        color = CinemaTokens.TextMuted,
-                                        fontSize = 11.sp,
-                                        lineHeight = 16.sp
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    Text(
-                                        text = state.description.ifBlank { state.directorActorLine },
-                                        color = CinemaTokens.TextSecondary,
-                                        fontSize = 12.sp,
-                                        lineHeight = 18.sp,
-                                        maxLines = if (synopsisExpanded) 12 else 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Icon(
-                                        imageVector = if (synopsisExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                                        contentDescription = "展开简介",
-                                        tint = CinemaTokens.TextMuted,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (state.remark.isNotBlank()) {
+                                CinemaSpecBadge(text = state.remark, highlighted = true)
+                            }
+                            CinemaSpecBadge(
+                                text = "片源 · ${state.siteName.ifBlank { "默认源" }}",
+                                modifier = Modifier.clickable(onClick = callbacks::onSwitchSourceSite)
+                            )
+                            if (state.flags.isNotEmpty()) {
+                                CinemaSpecBadge(text = "${state.flags.size} 条线路")
+                            }
+                            if (state.isPrivateBrowsing) {
+                                CinemaSpecBadge(
+                                    text = "无痕模式",
+                                    modifier = Modifier.clickable(onClick = callbacks::onPrivateTip)
+                                )
                             }
                         }
                     }
                 }
 
-                // 2. 四键操作栏：全屏播放 · 收藏 · 缓存 · 投屏
+                // 2. STRICHKA 标志性全宽 #F1F667 主播放按钮 + 4 键拇指区极简图标行
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        val playBtnText = if (selectedEpisodeName.isNotBlank() && state.episodes.size > 1) {
+                            "全屏播放 · $selectedEpisodeName"
+                        } else {
+                            "全屏播放"
+                        }
                         Button(
                             onClick = callbacks::onFullscreen,
-                            modifier = Modifier.weight(1.25f).height(42.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = CinemaTokens.Gold,
+                                containerColor = CinemaTokens.Accent,
                                 contentColor = CinemaTokens.OnGold
                             ),
-                            contentPadding = PaddingValues(horizontal = 10.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp)
                         ) {
                             Icon(
-                                imageVector = CinemaIcons.Fullscreen,
+                                imageVector = Icons.Rounded.PlayArrow,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(22.dp)
                             )
-                            Spacer(Modifier.width(4.dp))
-                            Text("全屏播放", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = playBtnText,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
 
-                        DetailActionTile(
-                            icon = if (state.isCollected) CinemaIcons.Bookmark else CinemaIcons.BookmarkBorder,
-                            label = if (state.isCollected) "已收藏" else "收藏",
-                            highlighted = state.isCollected,
-                            onClick = callbacks::onToggleCollect,
-                            modifier = Modifier.weight(1f)
-                        )
-                        DetailActionTile(
-                            icon = CinemaIcons.Download,
-                            label = "缓存",
-                            highlighted = false,
-                            onClick = callbacks::onDownload,
-                            modifier = Modifier.weight(1f)
-                        )
-                        DetailActionTile(
-                            icon = CinemaIcons.Cast,
-                            label = "投屏",
-                            highlighted = false,
-                            onClick = callbacks::onCast,
-                            modifier = Modifier.weight(1f)
-                        )
+                        // 4 列拇指区极简操作栏（与 STRICHKA 详情页一致）
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceAround
+                        ) {
+                            DetailThumbAction(
+                                icon = if (state.isCollected) CinemaIcons.Bookmark else CinemaIcons.BookmarkBorder,
+                                label = if (state.isCollected) "已收藏" else "收藏",
+                                highlighted = state.isCollected,
+                                onClick = callbacks::onToggleCollect,
+                                modifier = Modifier.weight(1f)
+                            )
+                            DetailThumbAction(
+                                icon = CinemaIcons.Download,
+                                label = "缓存",
+                                highlighted = false,
+                                onClick = callbacks::onDownload,
+                                modifier = Modifier.weight(1f)
+                            )
+                            DetailThumbAction(
+                                icon = CinemaIcons.Cast,
+                                label = "投屏",
+                                highlighted = false,
+                                onClick = callbacks::onCast,
+                                modifier = Modifier.weight(1f)
+                            )
+                            DetailThumbAction(
+                                icon = CinemaIcons.SwapHoriz,
+                                label = "换源",
+                                highlighted = false,
+                                onClick = callbacks::onSwitchSourceSite,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
 
-                // 3. 解析线路（若外部源需要）
+                // 3. 极简可展开简介
+                if (state.description.isNotBlank() || state.directorActorLine.isNotBlank()) {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(CinemaTokens.Surface)
+                                .clickable { synopsisExpanded = !synopsisExpanded }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            if (state.directorActorLine.isNotBlank() && synopsisExpanded) {
+                                Text(
+                                    text = state.directorActorLine,
+                                    color = CinemaTokens.TextMuted,
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Text(
+                                    text = state.description.ifBlank { state.directorActorLine },
+                                    color = CinemaTokens.TextSecondary,
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp,
+                                    maxLines = if (synopsisExpanded) 14 else 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = if (synopsisExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = "展开简介",
+                                    tint = CinemaTokens.TextMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 4. 解析接口（若外部源提供）
                 if (state.showParseRow && state.parses.isNotEmpty()) {
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 text = "解析接口",
                                 color = CinemaTokens.TextPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
                             )
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 itemsIndexed(state.parses) { idx, parse ->
@@ -400,13 +411,13 @@ private fun DetailCinemaSheet(
                     }
                 }
 
-                // 4. 播放线路区
+                // 5. 播放线路区
                 if (!state.hasPlaylist) {
                     item {
                         CinemaEmptyState(
                             icon = CinemaIcons.ErrorOutline,
                             title = "暂无可播放线路",
-                            subtitle = "点击上方来源按钮切换其他片源站点"
+                            subtitle = "点击上方「换源」切换其他片源站点"
                         )
                     }
                 } else {
@@ -420,60 +431,36 @@ private fun DetailCinemaSheet(
                                 Text(
                                     text = "播放线路",
                                     color = CinemaTokens.TextPrimary,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                                 if (state.flags.size > 1) {
-                                    Row(
+                                    Text(
+                                        text = "快捷换线 ›",
+                                        color = CinemaTokens.Accent,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
                                             .clickable(onClick = callbacks::onQuickLineChange)
-                                            .padding(horizontal = 6.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = CinemaIcons.SwapHoriz,
-                                            contentDescription = null,
-                                            tint = CinemaTokens.Gold,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Text(
-                                            text = "快捷换线",
-                                            color = CinemaTokens.Gold,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    }
+                                            .padding(horizontal = 6.dp, vertical = 3.dp)
+                                    )
                                 }
                             }
 
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 itemsIndexed(state.flags) { idx, flag ->
-                                    Surface(
-                                        onClick = { callbacks.onSelectFlag(idx) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (flag.selected) CinemaTokens.GoldSoft else CinemaTokens.Surface,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (flag.selected) CinemaTokens.GoldBorder else CinemaTokens.CardBorder
-                                        )
-                                    ) {
-                                        Text(
-                                            text = flag.name,
-                                            color = if (flag.selected) CinemaTokens.GoldBright else CinemaTokens.TextPrimary.copy(alpha = 0.85f),
-                                            fontSize = 12.sp,
-                                            fontWeight = if (flag.selected) FontWeight.SemiBold else FontWeight.Normal,
-                                            maxLines = 1,
-                                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
-                                        )
-                                    }
+                                    CinemaPillChip(
+                                        label = flag.name,
+                                        selected = flag.selected,
+                                        onClick = { callbacks.onSelectFlag(idx) }
+                                    )
                                 }
                             }
                         }
                     }
 
-                    // 5. 选集标题 + 分段胶囊 + 选集网格
+                    // 6. 选集区（分段 + 自适应等宽网格）
                     item {
                         HorizontalDivider(thickness = 0.5.dp, color = CinemaTokens.Divider)
                     }
@@ -488,51 +475,55 @@ private fun DetailCinemaSheet(
                                 Text(
                                     text = "选集 (${state.episodes.size})",
                                     color = CinemaTokens.TextPrimary,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(CinemaTokens.SurfaceElevated)
                                             .clickable(onClick = callbacks::onToggleSort)
-                                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
                                         Icon(
                                             imageVector = CinemaIcons.SwapVert,
                                             contentDescription = null,
-                                            tint = CinemaTokens.Gold,
-                                            modifier = Modifier.size(15.dp)
+                                            tint = CinemaTokens.Accent,
+                                            modifier = Modifier.size(14.dp)
                                         )
                                         Text(
                                             text = if (state.isReverse) "倒序" else "正序",
-                                            color = CinemaTokens.Gold,
-                                            fontSize = 12.sp
+                                            color = CinemaTokens.TextPrimary,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium
                                         )
                                     }
                                     Row(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(CinemaTokens.SurfaceElevated)
                                             .clickable(onClick = callbacks::onShowAllSeries)
-                                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
                                         Icon(
                                             imageVector = CinemaIcons.ViewModule,
                                             contentDescription = null,
-                                            tint = CinemaTokens.Gold,
-                                            modifier = Modifier.size(15.dp)
+                                            tint = CinemaTokens.Accent,
+                                            modifier = Modifier.size(14.dp)
                                         )
                                         Text(
                                             text = "全部",
-                                            color = CinemaTokens.Gold,
-                                            fontSize = 12.sp
+                                            color = CinemaTokens.TextPrimary,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium
                                         )
                                     }
                                 }
@@ -572,7 +563,7 @@ private fun DetailCinemaSheet(
                         }
                     }
 
-                    item { Spacer(Modifier.height(16.dp)) }
+                    item { Spacer(Modifier.height(18.dp)) }
                 }
             }
         }
@@ -580,43 +571,34 @@ private fun DetailCinemaSheet(
 }
 
 @Composable
-private fun DetailActionTile(
+private fun DetailThumbAction(
     icon: ImageVector,
     label: String,
     highlighted: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.height(42.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = if (highlighted) CinemaTokens.GoldSoft else CinemaTokens.Surface,
-        border = BorderStroke(
-            1.dp,
-            if (highlighted) CinemaTokens.GoldBorder else CinemaTokens.CardBorder
-        )
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (highlighted) CinemaTokens.Gold else CinemaTokens.TextPrimary,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = label,
-                color = if (highlighted) CinemaTokens.GoldBright else CinemaTokens.TextPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (highlighted) CinemaTokens.Accent else CinemaTokens.TextPrimary,
+            modifier = Modifier.size(21.dp)
+        )
+        Text(
+            text = label,
+            color = if (highlighted) CinemaTokens.Accent else CinemaTokens.TextSecondary,
+            fontSize = 11.sp,
+            fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1
+        )
     }
 }
 
@@ -629,11 +611,11 @@ private fun EpisodeCard(
     Surface(
         onClick = onClick,
         modifier = modifier.height(44.dp),
-        shape = RoundedCornerShape(11.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (episode.selected) CinemaTokens.GoldSoft else CinemaTokens.Surface,
         border = BorderStroke(
-            1.dp,
-            if (episode.selected) CinemaTokens.GoldBorder else CinemaTokens.CardBorder
+            width = if (episode.selected) 1.25.dp else 1.dp,
+            color = if (episode.selected) CinemaTokens.GoldBorder else CinemaTokens.CardBorder
         )
     ) {
         Row(
@@ -647,15 +629,15 @@ private fun EpisodeCard(
                 Icon(
                     imageVector = Icons.Rounded.PlayArrow,
                     contentDescription = null,
-                    tint = CinemaTokens.Gold,
+                    tint = CinemaTokens.Accent,
                     modifier = Modifier.size(15.dp)
                 )
             }
             Text(
                 text = episode.name,
-                color = if (episode.selected) CinemaTokens.GoldBright else CinemaTokens.TextPrimary,
+                color = if (episode.selected) CinemaTokens.Accent else CinemaTokens.TextPrimary,
                 fontSize = 12.sp,
-                fontWeight = if (episode.selected) FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = if (episode.selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -665,7 +647,7 @@ private fun EpisodeCard(
                     modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(CinemaTokens.Success)
+                        .background(CinemaTokens.Positive)
                 )
             }
         }

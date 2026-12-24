@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val CinemaDarkColorScheme = darkColorScheme(
-    primary = CinemaTokens.Gold,
+    primary = CinemaTokens.Accent,
     onPrimary = CinemaTokens.OnGold,
     primaryContainer = CinemaTokens.GoldSoft,
     onPrimaryContainer = CinemaTokens.GoldBright,
@@ -37,17 +37,25 @@ private val CinemaDarkColorScheme = darkColorScheme(
 )
 
 private val CinemaTypography = Typography(
+    headlineMedium = TextStyle(
+        fontWeight = FontWeight.Bold,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.5).sp,
+        color = CinemaTokens.TextPrimary
+    ),
     headlineSmall = TextStyle(
         fontWeight = FontWeight.Bold,
-        fontSize = 21.sp,
+        fontSize = 22.sp,
         lineHeight = 28.sp,
-        letterSpacing = (-0.2).sp,
+        letterSpacing = (-0.35).sp,
         color = CinemaTokens.TextPrimary
     ),
     titleLarge = TextStyle(
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         lineHeight = 24.sp,
+        letterSpacing = (-0.2).sp,
         color = CinemaTokens.TextPrimary
     ),
     titleMedium = TextStyle(
@@ -75,7 +83,7 @@ private val CinemaTypography = Typography(
         color = CinemaTokens.TextSecondary
     ),
     labelMedium = TextStyle(
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         color = CinemaTokens.TextPrimary
@@ -90,9 +98,9 @@ private val CinemaTypography = Typography(
 
 private val CinemaShapes = Shapes(
     small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(26.dp)
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Composable

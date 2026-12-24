@@ -172,10 +172,11 @@ fun SubscriptionCinemaScreen(
                                             Box(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(6.dp))
-                                                    .background(CinemaTokens.Gold)
+                                                    .background(CinemaTokens.PositiveSoft)
+                                                    .border(0.75.dp, CinemaTokens.Positive.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
                                                     .padding(horizontal = 6.dp, vertical = 1.dp)
                                             ) {
-                                                Text("当前", color = CinemaTokens.OnGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                Text("当前使用", color = CinemaTokens.Positive, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }

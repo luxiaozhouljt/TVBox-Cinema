@@ -408,7 +408,7 @@ public class CacheFragment extends BaseVbFragment<FragmentCacheBinding> {
         lastAppliedTotal = total;
         runOnUiThread(() -> {
             if (mCinemaController != null) {
-                mCinemaController.updateStorageText("已占用: " + DownloadStorage.formatSize(total));
+                mCinemaController.updateStorageStats(total, "已占用: " + DownloadStorage.formatSize(total));
             }
         });
     }

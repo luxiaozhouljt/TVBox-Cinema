@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -115,6 +116,8 @@ fun SettingCinemaScreen(
                 CinemaGroupCard {
                     CinemaMenuRow(
                         icon = CinemaIcons.PlayCircle,
+                        iconBgColor = CinemaTokens.IconPurple,
+                        iconTint = Color.White,
                         title = "默认播放内核",
                         trailingText = state.playerName,
                         trailingHighlight = true,
@@ -122,18 +125,24 @@ fun SettingCinemaScreen(
                     )
                     CinemaMenuRow(
                         icon = CinemaIcons.Memory,
+                        iconBgColor = CinemaTokens.IconBlue,
+                        iconTint = Color.White,
                         title = "IJK 解码方式",
                         trailingText = state.ijkCodec,
                         onClick = onPickIjkCodec
                     )
                     CinemaMenuRow(
                         icon = CinemaIcons.Tv,
+                        iconBgColor = CinemaTokens.IconTeal,
+                        iconTint = Color.White,
                         title = "视频渲染方式",
                         trailingText = state.renderName,
                         onClick = onPickRender
                     )
                     CinemaMenuRow(
                         icon = CinemaIcons.AspectRatio,
+                        iconBgColor = CinemaTokens.IconOrange,
+                        iconTint = Color.White,
                         title = "默认全屏画面模式",
                         subtitle = "仅提供「正常适配」与「铺满全屏」无拉伸模式",
                         trailingText = state.scaleName,
@@ -142,18 +151,23 @@ fun SettingCinemaScreen(
                     )
                     CinemaMenuRow(
                         icon = CinemaIcons.FastForward,
+                        iconBgColor = CinemaTokens.IconPink,
+                        iconTint = Color.White,
                         title = "长按快进倍速",
                         trailingText = state.pressSpeed,
                         onClick = onPickSpeed
                     )
                     CinemaMenuRow(
                         icon = CinemaIcons.PictureInPictureAlt,
+                        iconBgColor = CinemaTokens.IconIndigo,
+                        iconTint = Color.White,
                         title = "后台播放 / 画中画",
                         trailingText = state.backgroundPlayName,
                         onClick = onPickBackgroundPlay
                     )
                     SettingSwitchRow(
                         icon = CinemaIcons.FilterAlt,
+                        iconBgColor = CinemaTokens.IconGreen,
                         title = "切片净化",
                         subtitle = "尝试过滤异常流媒体切片",
                         checked = state.videoPurify,
@@ -161,6 +175,7 @@ fun SettingCinemaScreen(
                     )
                     SettingSwitchRow(
                         icon = CinemaIcons.Cached,
+                        iconBgColor = CinemaTokens.IconTeal,
                         title = "IJK 边播边缓存",
                         checked = state.ijkCachePlay,
                         showDivider = false,
@@ -175,18 +190,23 @@ fun SettingCinemaScreen(
                 CinemaGroupCard {
                     CinemaMenuRow(
                         icon = Icons.Rounded.Home,
+                        iconBgColor = CinemaTokens.IconBlue,
+                        iconTint = Color.White,
                         title = "首页精选展示",
                         trailingText = state.homeRecName,
                         onClick = onPickHomeRec
                     )
                     CinemaMenuRow(
                         icon = CinemaIcons.History,
+                        iconBgColor = CinemaTokens.IconOrange,
+                        iconTint = Color.White,
                         title = "保留历史记录数量",
                         trailingText = state.historyNumName,
                         onClick = onPickHistoryNum
                     )
                     SettingSwitchRow(
                         icon = CinemaIcons.LiveTv,
+                        iconBgColor = CinemaTokens.LiveRed,
                         title = "隐藏直播界面",
                         subtitle = "开启后隐藏底部「直播」标签与「我的」页入口",
                         checked = state.hideLive,
@@ -194,6 +214,7 @@ fun SettingCinemaScreen(
                     )
                     SettingSwitchRow(
                         icon = CinemaIcons.VisibilityOff,
+                        iconBgColor = CinemaTokens.IconIndigo,
                         title = "无痕浏览",
                         subtitle = "开启后不记录搜索历史与播放历史",
                         checked = state.privateBrowsing,
@@ -210,6 +231,8 @@ fun SettingCinemaScreen(
                     if (!state.hideLive) {
                         CinemaMenuRow(
                             icon = CinemaIcons.LiveTv,
+                            iconBgColor = CinemaTokens.LiveRed,
+                            iconTint = Color.White,
                             title = "自定义直播源地址",
                             subtitle = "支持 M3U / M3U8 / TXT / JSON 网络或本地地址",
                             trailingText = state.liveApiStatus,
@@ -219,23 +242,30 @@ fun SettingCinemaScreen(
                     }
                     CinemaMenuRow(
                         icon = CinemaIcons.Dns,
+                        iconBgColor = CinemaTokens.IconPurple,
+                        iconTint = Color.White,
                         title = "安全 DNS (DoH)",
                         trailingText = state.dnsName,
                         onClick = onPickDns
                     )
                     SettingSwitchRow(
                         icon = CinemaIcons.Wifi,
+                        iconBgColor = CinemaTokens.IconBlue,
                         title = "离线缓存仅使用 Wi-Fi",
                         checked = state.wifiOnlyDownload,
                         onCheckedChange = onToggleWifiOnlyDownload
                     )
                     CinemaMenuRow(
                         icon = CinemaIcons.Backup,
+                        iconBgColor = CinemaTokens.IconGreen,
+                        iconTint = Color.White,
                         title = "配置备份与恢复",
                         onClick = onBackup
                     )
                     CinemaMenuRow(
                         icon = CinemaIcons.CleaningServices,
+                        iconBgColor = CinemaTokens.IconOrange,
+                        iconTint = Color.White,
                         title = "清空应用临时缓存",
                         showDivider = false,
                         onClick = onClearCache
@@ -266,7 +296,7 @@ fun SettingCinemaScreen(
                 Text(
                     text = sheet.title,
                     color = CinemaTokens.TextPrimary,
-                    fontSize = 17.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -293,15 +323,15 @@ fun SettingCinemaScreen(
                             ) {
                                 Text(
                                     text = option,
-                                    color = if (selected) CinemaTokens.GoldBright else CinemaTokens.TextPrimary,
+                                    color = if (selected) CinemaTokens.Accent else CinemaTokens.TextPrimary,
                                     fontSize = 14.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                                 )
                                 if (selected) {
                                     Icon(
                                         imageVector = Icons.Rounded.Check,
                                         contentDescription = null,
-                                        tint = CinemaTokens.Gold,
+                                        tint = CinemaTokens.Accent,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -320,7 +350,7 @@ private fun SettingSectionLabel(text: String) {
         text = text,
         color = CinemaTokens.TextMuted,
         fontSize = 12.sp,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         modifier = Modifier.padding(start = 4.dp)
     )
 }
@@ -328,6 +358,7 @@ private fun SettingSectionLabel(text: String) {
 @Composable
 private fun SettingSwitchRow(
     icon: ImageVector,
+    iconBgColor: Color,
     title: String,
     subtitle: String? = null,
     checked: Boolean,
@@ -344,15 +375,15 @@ private fun SettingSwitchRow(
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(CinemaTokens.GoldSoft),
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(iconBgColor),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = CinemaTokens.Gold,
+                    tint = Color.White,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -378,7 +409,7 @@ private fun SettingSwitchRow(
                 onCheckedChange = onCheckedChange,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = CinemaTokens.OnGold,
-                    checkedTrackColor = CinemaTokens.Gold,
+                    checkedTrackColor = CinemaTokens.Accent,
                     uncheckedThumbColor = CinemaTokens.TextSecondary,
                     uncheckedTrackColor = CinemaTokens.SurfaceHigher,
                     uncheckedBorderColor = CinemaTokens.CardBorder
@@ -387,7 +418,7 @@ private fun SettingSwitchRow(
         }
         if (showDivider) {
             HorizontalDivider(
-                modifier = Modifier.padding(start = 62.dp, end = 16.dp),
+                modifier = Modifier.padding(start = 60.dp, end = 16.dp),
                 thickness = 0.5.dp,
                 color = CinemaTokens.Divider
             )

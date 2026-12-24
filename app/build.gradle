@@ -8,7 +8,7 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.kertou.tvplayer'
+        applicationId 'com.lumaplay.app'
         minSdk 24
         targetSdk 30
         versionCode 39
@@ -33,7 +33,7 @@ android {
 
         // Apk 输出配置
         variant.outputs.all { output ->
-            outputFileName = 'TVBox_v' + variant.versionName + '_' + variant.buildType.name
+            outputFileName = 'LumaPlay_v' + variant.versionName + '_' + variant.buildType.name
             if (variant.buildType.name == buildTypes.release.getName()) {
                 outputFileName += '_' + new Date().format("yyyyMMdd")
             }

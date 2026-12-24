@@ -10,6 +10,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -55,7 +56,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -73,7 +77,125 @@ import com.bumptech.glide.request.transition.Transition
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTokens
 
 /**
- * 复用现有 Glide 4.12.0 的 Compose 海报加载组件（不引入 Coil / OkHttp 4，兼容 okgo 3.0.4）
+ * LumaPlay 品牌标识：荧光黄 #F1F667 几何光束 + 宽字距 LUMAPLAY 字标
+ */
+@Composable
+fun LumaBrandMark(
+    modifier: Modifier = Modifier,
+    showText: Boolean = true,
+    iconSize: Dp = 18.dp
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Canvas(modifier = Modifier.size(iconSize)) {
+            val w = size.width
+            val h = size.height
+            drawLine(
+                color = CinemaTokens.Accent,
+                start = Offset(w * 0.34f, h * 0.14f),
+                end = Offset(w * 0.16f, h * 0.86f),
+                strokeWidth = w * 0.19f,
+                cap = StrokeCap.Round
+            )
+            val tri = Path().apply {
+                moveTo(w * 0.50f, h * 0.22f)
+                lineTo(w * 0.90f, h * 0.50f)
+                lineTo(w * 0.50f, h * 0.78f)
+                close()
+            }
+            drawPath(path = tri, color = CinemaTokens.Accent)
+            drawPath(
+                path = tri,
+                color = CinemaTokens.Accent,
+                style = Stroke(width = w * 0.08f, cap = StrokeCap.Round)
+            )
+        }
+        if (showText) {
+            Text(
+                text = "LUMAPLAY",
+                color = CinemaTokens.TextPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.6.sp,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/**
+ * STRICHKA 风格规格小方标（#A3A3AB 20% 透明灰，用于 4K / 1080P / 年份 / 分级 / 更新集数）
+ */
+@Composable
+fun CinemaSpecBadge(
+    text: String,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(5.dp))
+            .background(if (highlighted) CinemaTokens.GoldSoft else CinemaTokens.NeutralBadgeBg)
+            .border(
+                width = 0.75.dp,
+                color = if (highlighted) CinemaTokens.GoldBorder else CinemaTokens.CardBorder,
+                shape = RoundedCornerShape(5.dp)
+            )
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = text,
+            color = if (highlighted) CinemaTokens.Accent else CinemaTokens.TextPrimary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * 悬浮圆形玻璃功能按钮（Hero 两侧 + / i、详情顶部返回/投屏等）
+ */
+@Composable
+fun CinemaCircleIconButton(
+    icon: ImageVector,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 42.dp,
+    iconSize: Dp = 19.dp,
+    tint: Color = CinemaTokens.TextPrimary,
+    containerColor: Color = CinemaTokens.SurfaceOverlay,
+    highlighted: Boolean = false
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(if (highlighted) CinemaTokens.GoldSoft else containerColor)
+            .border(
+                width = 1.dp,
+                color = if (highlighted) CinemaTokens.GoldBorder else CinemaTokens.GlassBorder,
+                shape = CircleShape
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (highlighted) CinemaTokens.Accent else tint,
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+/**
+ * 复用现有 Glide 4.12.0 的 Compose 海报加载组件（RGB_565 + 限幅解码，杜绝多源 OOM）
  */
 @Composable
 fun CinemaPosterImage(
@@ -138,7 +260,7 @@ fun CinemaPosterImage(
         Box(
             modifier = modifier.background(
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFF1A2233), Color(0xFF11151F), Color(0xFF0C0F17))
+                    colors = listOf(Color(0xFF1D1D22), Color(0xFF141416), Color(0xFF0E0E10))
                 )
             ),
             contentAlignment = Alignment.Center
@@ -152,7 +274,7 @@ fun CinemaPosterImage(
                     imageVector = CinemaIcons.Movie,
                     contentDescription = null,
                     tint = CinemaTokens.TextMuted.copy(alpha = 0.55f),
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.size(24.dp)
                 )
                 if (!fallbackTitle.isNullOrBlank()) {
                     Spacer(Modifier.height(6.dp))
@@ -219,7 +341,7 @@ fun CinemaPosterCard(
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .clip(RoundedCornerShape(CinemaTokens.PosterRadius))
-                .border(1.dp, CinemaTokens.CardBorder, RoundedCornerShape(CinemaTokens.PosterRadius))
+                .border(0.75.dp, CinemaTokens.CardBorder, RoundedCornerShape(CinemaTokens.PosterRadius))
                 .background(CinemaTokens.Surface)
         ) {
             CinemaPosterImage(
@@ -228,31 +350,39 @@ fun CinemaPosterCard(
                 fallbackTitle = title,
                 modifier = Modifier.fillMaxSize()
             )
-            // 底部暗角过渡，保持海报层次感
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
+                    .height(42.dp)
                     .align(Alignment.BottomCenter)
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color(0xCC090B10))
+                            colors = listOf(Color.Transparent, Color(0xCC0A0A0B))
                         )
                     )
             )
             if (!badge.isNullOrBlank()) {
-                Box(
+                Row(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
+                        .align(Alignment.TopStart)
                         .padding(6.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xC2090B10))
-                        .border(0.5.dp, CinemaTokens.GoldBorder, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .background(Color(0xC80A0A0B))
+                        .border(0.5.dp, CinemaTokens.CardBorder, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .width(2.dp)
+                            .height(8.dp)
+                            .clip(CircleShape)
+                            .background(CinemaTokens.Accent)
+                    )
                     Text(
                         text = badge,
-                        color = CinemaTokens.GoldBright,
+                        color = CinemaTokens.TextPrimary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -272,12 +402,12 @@ fun CinemaPosterCard(
                         modifier = Modifier
                             .fillMaxWidth(progressFraction.coerceIn(0.03f, 1f))
                             .height(3.dp)
-                            .background(CinemaTokens.Gold)
+                            .background(CinemaTokens.Accent)
                     )
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(7.dp))
         Text(
             text = title,
             color = CinemaTokens.TextPrimary,
@@ -305,19 +435,28 @@ fun CinemaPillChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    leadingIcon: ImageVector? = null
+    leadingIcon: ImageVector? = null,
+    frosted: Boolean = false
 ) {
     val bg by animateColorAsState(
-        targetValue = if (selected) CinemaTokens.Gold else CinemaTokens.SurfacePill,
+        targetValue = when {
+            selected -> CinemaTokens.Accent
+            frosted -> Color(0x88141416)
+            else -> CinemaTokens.SurfaceElevated
+        },
         animationSpec = tween(180),
         label = "chipBg"
     )
     val fg by animateColorAsState(
-        targetValue = if (selected) CinemaTokens.OnGold else CinemaTokens.TextPrimary.copy(alpha = 0.85f),
+        targetValue = if (selected) CinemaTokens.OnGold else CinemaTokens.TextPrimary.copy(alpha = 0.90f),
         animationSpec = tween(180),
         label = "chipFg"
     )
-    val borderColor = if (selected) CinemaTokens.Gold else CinemaTokens.CardBorder
+    val borderColor = when {
+        selected -> CinemaTokens.Accent
+        frosted -> CinemaTokens.GlassBorder
+        else -> CinemaTokens.CardBorder
+    }
 
     Surface(
         onClick = onClick,
@@ -327,7 +466,7 @@ fun CinemaPillChip(
         border = BorderStroke(1.dp, borderColor)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
@@ -343,7 +482,7 @@ fun CinemaPillChip(
                 text = label,
                 color = fg,
                 fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -360,13 +499,14 @@ fun CinemaGlassPill(
     onLongClick: (() -> Unit)? = null,
     leadingDotColor: Color? = null,
     leadingIcon: ImageVector? = null,
-    trailingIcon: ImageVector? = null
+    trailingIcon: ImageVector? = null,
+    backgroundColor: Color = CinemaTokens.SurfaceOverlay
 ) {
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(CinemaTokens.PillRadius))
-            .background(CinemaTokens.SurfacePill)
-            .border(1.dp, CinemaTokens.CardBorder, RoundedCornerShape(CinemaTokens.PillRadius))
+            .background(backgroundColor)
+            .border(1.dp, CinemaTokens.GlassBorder, RoundedCornerShape(CinemaTokens.PillRadius))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -391,7 +531,7 @@ fun CinemaGlassPill(
         Text(
             text = text,
             color = CinemaTokens.TextPrimary,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -419,38 +559,32 @@ fun CinemaTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (applyStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(CinemaTokens.SurfacePill)
-                    .border(1.dp, CinemaTokens.CardBorder, CircleShape)
-                    .clickable(onClick = onBack),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    tint = CinemaTokens.TextPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            CinemaCircleIconButton(
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "返回",
+                onClick = onBack,
+                size = 38.dp,
+                iconSize = 18.dp,
+                containerColor = CinemaTokens.SurfaceElevated
+            )
             Spacer(Modifier.width(12.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 color = CinemaTokens.TextPrimary,
-                fontSize = 18.sp,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.4).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = subtitle,
                     color = CinemaTokens.TextSecondary,
@@ -483,14 +617,16 @@ fun CinemaSectionHeader(
         Text(
             text = title,
             color = CinemaTokens.TextPrimary,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.25).sp
         )
         if (!trailingText.isNullOrBlank()) {
             Text(
                 text = trailingText,
-                color = if (onTrailingClick != null) CinemaTokens.Gold else CinemaTokens.TextMuted,
+                color = if (onTrailingClick != null) CinemaTokens.TextSecondary else CinemaTokens.TextMuted,
                 fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
                 modifier = if (onTrailingClick != null) Modifier.clickable(onClick = onTrailingClick) else Modifier
             )
         }
@@ -583,8 +719,8 @@ fun CinemaEmptyState(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = CinemaTokens.Gold,
-                modifier = Modifier.size(28.dp)
+                tint = CinemaTokens.Accent,
+                modifier = Modifier.size(26.dp)
             )
         }
         Spacer(Modifier.height(14.dp))
@@ -608,12 +744,12 @@ fun CinemaEmptyState(
                 onClick = onAction,
                 shape = RoundedCornerShape(CinemaTokens.PillRadius),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = CinemaTokens.Gold,
+                    containerColor = CinemaTokens.Accent,
                     contentColor = CinemaTokens.OnGold
                 ),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
             ) {
-                Text(text = actionLabel, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(text = actionLabel, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -642,6 +778,8 @@ fun CinemaMenuRow(
     trailingText: String? = null,
     trailingHighlight: Boolean = false,
     showDivider: Boolean = true,
+    iconBgColor: Color = CinemaTokens.SurfaceElevated,
+    iconTint: Color = CinemaTokens.Accent,
     onClick: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -649,20 +787,20 @@ fun CinemaMenuRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 15.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(CinemaTokens.GoldSoft),
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(iconBgColor),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = CinemaTokens.Gold,
+                    tint = iconTint,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -689,9 +827,9 @@ fun CinemaMenuRow(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = trailingText,
-                    color = if (trailingHighlight) CinemaTokens.Gold else CinemaTokens.TextSecondary,
+                    color = if (trailingHighlight) CinemaTokens.Accent else CinemaTokens.TextSecondary,
                     fontSize = 12.sp,
-                    fontWeight = if (trailingHighlight) FontWeight.Medium else FontWeight.Normal,
+                    fontWeight = if (trailingHighlight) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -706,7 +844,7 @@ fun CinemaMenuRow(
         }
         if (showDivider) {
             HorizontalDivider(
-                modifier = Modifier.padding(start = 62.dp, end = 16.dp),
+                modifier = Modifier.padding(start = 60.dp, end = 16.dp),
                 thickness = 0.5.dp,
                 color = CinemaTokens.Divider
             )
@@ -720,7 +858,8 @@ fun CinemaStatCard(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    height: Dp = 74.dp
+    height: Dp = 74.dp,
+    accentBar: Boolean = false
 ) {
     Surface(
         onClick = onClick,
@@ -735,19 +874,34 @@ fun CinemaStatCard(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.Center
         ) {
-            Text(
-                text = value,
-                color = CinemaTokens.Gold,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                if (accentBar) {
+                    Box(
+                        modifier = Modifier
+                            .width(2.5.dp)
+                            .height(16.dp)
+                            .clip(CircleShape)
+                            .background(CinemaTokens.Accent)
+                    )
+                }
+                Text(
+                    text = value,
+                    color = CinemaTokens.TextPrimary,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.4).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Spacer(Modifier.height(3.dp))
             Text(
                 text = label,
                 color = CinemaTokens.TextSecondary,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 maxLines = 1
             )
         }

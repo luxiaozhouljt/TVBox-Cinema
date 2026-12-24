@@ -22,16 +22,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
@@ -41,7 +45,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -50,10 +53,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.bean.Movie
+import com.github.tvbox.osc.ui.cinema.components.CinemaCircleIconButton
 import com.github.tvbox.osc.ui.cinema.components.CinemaEmptyState
 import com.github.tvbox.osc.ui.cinema.components.CinemaIcons
 import com.github.tvbox.osc.ui.cinema.components.CinemaPillChip
 import com.github.tvbox.osc.ui.cinema.components.CinemaPosterImage
+import com.github.tvbox.osc.ui.cinema.components.CinemaSpecBadge
 import com.github.tvbox.osc.ui.cinema.theme.CinemaTokens
 
 data class SearchHitItem(
@@ -131,46 +136,38 @@ fun SearchCinemaScreen(
             .background(CinemaTokens.Bg)
             .statusBarsPadding()
     ) {
-        // 顶部沉浸搜索栏
+        // 顶部沉浸搜索栏（STRICHKA 风格深灰搜索囊）
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(CinemaTokens.SurfacePill)
-                    .border(1.dp, CinemaTokens.CardBorder, CircleShape)
-                    .clickable(onClick = onBack),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    tint = CinemaTokens.TextPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            CinemaCircleIconButton(
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "返回",
+                onClick = onBack,
+                size = 40.dp,
+                iconSize = 18.dp,
+                containerColor = CinemaTokens.SurfaceElevated
+            )
 
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .height(40.dp)
+                    .height(42.dp)
                     .clip(RoundedCornerShape(CinemaTokens.PillRadius))
                     .background(CinemaTokens.Surface)
                     .border(1.dp, CinemaTokens.CardBorder, RoundedCornerShape(CinemaTokens.PillRadius))
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = null,
-                    tint = CinemaTokens.Gold,
+                    tint = CinemaTokens.TextSecondary,
                     modifier = Modifier.size(18.dp)
                 )
                 BasicTextField(
@@ -181,14 +178,14 @@ fun SearchCinemaScreen(
                         color = CinemaTokens.TextPrimary,
                         fontSize = 14.sp
                     ),
-                    cursorBrush = SolidColor(CinemaTokens.Gold),
+                    cursorBrush = SolidColor(CinemaTokens.Accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSubmitSearch(state.query) }),
                     decorationBox = { inner ->
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                             if (state.query.isEmpty()) {
                                 Text(
-                                    text = "搜索影片名称、类型或清晰度",
+                                    text = "搜索片名、类型或清晰度",
                                     color = CinemaTokens.TextMuted,
                                     fontSize = 13.sp,
                                     maxLines = 1,
@@ -212,36 +209,28 @@ fun SearchCinemaScreen(
                 }
             }
 
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(CinemaTokens.SurfacePill)
-                    .border(1.dp, CinemaTokens.CardBorder, CircleShape)
-                    .clickable(onClick = onOpenSourceFilter),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = CinemaIcons.Tune,
-                    contentDescription = "搜索源设置",
-                    tint = CinemaTokens.TextPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            CinemaCircleIconButton(
+                icon = CinemaIcons.Tune,
+                contentDescription = "搜索源设置",
+                onClick = onOpenSourceFilter,
+                size = 40.dp,
+                iconSize = 18.dp,
+                containerColor = CinemaTokens.SurfaceElevated
+            )
         }
 
         if (state.isSearching) {
             LinearProgressIndicator(
                 modifier = Modifier.fillMaxWidth().height(2.dp),
-                color = CinemaTokens.Gold,
+                color = CinemaTokens.Accent,
                 trackColor = CinemaTokens.Surface
             )
         }
 
         if (!state.hasSearched) {
-            // 历史与快捷推荐页
+            // 搜索发现页：最近搜索胶囊 + STRICHKA 风格序号热搜榜
             LazyColumn(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
@@ -254,27 +243,20 @@ fun SearchCinemaScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "搜索历史",
+                                    text = "最近搜索",
                                     color = CinemaTokens.TextPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
-                                Row(
+                                Text(
+                                    text = "清空",
+                                    color = CinemaTokens.TextSecondary,
+                                    fontSize = 12.sp,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable(onClick = onClearHistory)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = CinemaIcons.DeleteOutline,
-                                        contentDescription = "清空历史",
-                                        tint = CinemaTokens.TextMuted,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Text("清空", color = CinemaTokens.TextMuted, fontSize = 12.sp)
-                                }
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
                             }
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -284,6 +266,7 @@ fun SearchCinemaScreen(
                                     CinemaPillChip(
                                         label = word,
                                         selected = false,
+                                        leadingIcon = Icons.Rounded.Search,
                                         onClick = { onSubmitSearch(word) }
                                     )
                                 }
@@ -295,31 +278,64 @@ fun SearchCinemaScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "快捷搜索",
+                            text = "快捷探索",
                             color = CinemaTokens.TextPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
                         )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = CinemaTokens.Surface,
+                            border = BorderStroke(1.dp, CinemaTokens.CardBorder)
                         ) {
-                            state.hotWords.forEach { word ->
-                                CinemaPillChip(
-                                    label = word,
-                                    selected = false,
-                                    onClick = { onSubmitSearch(word) }
-                                )
+                            Column {
+                                state.hotWords.forEachIndexed { index, word ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onSubmitSearch(word) }
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${index + 1}",
+                                            color = if (index < 3) CinemaTokens.Accent else CinemaTokens.TextMuted,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Black,
+                                            modifier = Modifier.width(26.dp)
+                                        )
+                                        Text(
+                                            text = word,
+                                            color = CinemaTokens.TextPrimary,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = CinemaTokens.TextMuted,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    if (index < state.hotWords.lastIndex) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(start = 42.dp, end = 16.dp),
+                                            thickness = 0.5.dp,
+                                            color = CinemaTokens.Divider
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         } else {
-            // 站点过滤条
+            // 站点过滤胶囊条（选中态 #F1F667 实底黑字）
             if (siteTabs.isNotEmpty()) {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     item {
@@ -349,15 +365,31 @@ fun SearchCinemaScreen(
                 )
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(groupedResults) { group ->
-                        SearchAggregatedCard(
-                            group = group,
-                            onOpenHit = onOpenHit
-                        )
+                    itemsIndexed(groupedResults) { index, group ->
+                        if (index == 0) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "TOP RESULT",
+                                    color = CinemaTokens.TextSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 1.4.sp
+                                )
+                                SearchTopResultCard(
+                                    group = group,
+                                    onOpenHit = onOpenHit
+                                )
+                            }
+                        } else {
+                            SearchAggregatedCard(
+                                group = group,
+                                onOpenHit = onOpenHit
+                            )
+                        }
                     }
                 }
             }
@@ -365,7 +397,107 @@ fun SearchCinemaScreen(
     }
 }
 
+/**
+ * STRICHKA 风格 TOP RESULT 置顶大卡：大海报 + 醒目 #F1F667 直达播放按钮 + 多源标签
+ */
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SearchTopResultCard(
+    group: SearchGroupItem,
+    onOpenHit: (Movie.Video) -> Unit
+) {
+    val primary = group.primary.video
+    Surface(
+        onClick = { onOpenHit(primary) },
+        shape = RoundedCornerShape(18.dp),
+        color = CinemaTokens.Surface,
+        border = BorderStroke(1.dp, CinemaTokens.CardBorder)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(86.dp)
+                        .height(124.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(0.75.dp, CinemaTokens.CardBorder, RoundedCornerShape(12.dp))
+                ) {
+                    CinemaPosterImage(
+                        url = primary.pic,
+                        contentDescription = group.title,
+                        fallbackTitle = group.title,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text(
+                        text = group.title,
+                        color = CinemaTokens.TextPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val meta = listOfNotNull(
+                        primary.type?.takeIf { it.isNotBlank() },
+                        primary.year.takeIf { it > 0 }?.toString(),
+                        primary.area?.takeIf { it.isNotBlank() }
+                    ).joinToString(" · ")
+                    if (meta.isNotEmpty()) {
+                        Text(
+                            text = meta,
+                            color = CinemaTokens.TextSecondary,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (!primary.note.isNullOrBlank()) {
+                        CinemaSpecBadge(text = primary.note, highlighted = true)
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Button(
+                        onClick = { onOpenHit(primary) },
+                        modifier = Modifier.height(36.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CinemaTokens.Accent,
+                            contentColor = CinemaTokens.OnGold
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("播放", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            if (group.hits.size > 1) {
+                SourceChipsRow(hits = group.hits, onOpenHit = onOpenHit)
+            }
+        }
+    }
+}
+
 @Composable
 private fun SearchAggregatedCard(
     group: SearchGroupItem,
@@ -387,8 +519,8 @@ private fun SearchAggregatedCard(
         ) {
             Box(
                 modifier = Modifier
-                    .width(72.dp)
-                    .height(102.dp)
+                    .width(70.dp)
+                    .height(100.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .border(0.75.dp, CinemaTokens.CardBorder, RoundedCornerShape(10.dp))
             ) {
@@ -420,21 +552,7 @@ private fun SearchAggregatedCard(
                     )
                     if (!primary.note.isNullOrBlank()) {
                         Spacer(Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(CinemaTokens.GoldSoft)
-                                .border(0.5.dp, CinemaTokens.GoldBorder, RoundedCornerShape(6.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = primary.note,
-                                color = CinemaTokens.GoldBright,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                        }
+                        CinemaSpecBadge(text = primary.note)
                     }
                 }
 
@@ -453,68 +571,78 @@ private fun SearchAggregatedCard(
                     )
                 }
 
-                // 多源快捷入口胶囊（单卡片最多展示 6 个源，其余折叠提示防大订阅撑爆布局）
-                val maxChips = 6
-                val visibleHits = group.hits.take(maxChips)
-                val extraCount = group.hits.size - visibleHits.size
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    visibleHits.forEachIndexed { idx, hit ->
-                        val label = buildString {
-                            append(hit.siteName.ifBlank { "线路${idx + 1}" })
-                            if (!hit.video.note.isNullOrBlank() && idx > 0) {
-                                append(" · ")
-                                append(hit.video.note)
-                            }
-                        }
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (idx == 0) CinemaTokens.GoldSoft else CinemaTokens.SurfaceElevated)
-                                .border(
-                                    0.75.dp,
-                                    if (idx == 0) CinemaTokens.GoldBorder else CinemaTokens.CardBorder,
-                                    RoundedCornerShape(8.dp)
-                                )
-                                .clickable { onOpenHit(hit.video) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = null,
-                                tint = if (idx == 0) CinemaTokens.Gold else CinemaTokens.TextSecondary,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = label,
-                                color = if (idx == 0) CinemaTokens.GoldBright else CinemaTokens.TextSecondary,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    if (extraCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(CinemaTokens.SurfaceElevated)
-                                .border(0.75.dp, CinemaTokens.CardBorder, RoundedCornerShape(8.dp))
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "+$extraCount 源",
-                                color = CinemaTokens.TextMuted,
-                                fontSize = 11.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
+                SourceChipsRow(hits = group.hits, onOpenHit = onOpenHit)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SourceChipsRow(
+    hits: List<SearchHitItem>,
+    onOpenHit: (Movie.Video) -> Unit
+) {
+    // 单卡片最多展示 6 个源，其余折叠提示防大订阅撑爆布局
+    val maxChips = 6
+    val visibleHits = hits.take(maxChips)
+    val extraCount = hits.size - visibleHits.size
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        visibleHits.forEachIndexed { idx, hit ->
+            val label = buildString {
+                append(hit.siteName.ifBlank { "线路${idx + 1}" })
+                if (!hit.video.note.isNullOrBlank() && idx > 0) {
+                    append(" · ")
+                    append(hit.video.note)
                 }
+            }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (idx == 0) CinemaTokens.GoldSoft else CinemaTokens.SurfaceElevated)
+                    .border(
+                        0.75.dp,
+                        if (idx == 0) CinemaTokens.GoldBorder else CinemaTokens.CardBorder,
+                        RoundedCornerShape(8.dp)
+                    )
+                    .clickable { onOpenHit(hit.video) }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = if (idx == 0) CinemaTokens.Accent else CinemaTokens.TextSecondary,
+                    modifier = Modifier.size(12.dp)
+                )
+                Text(
+                    text = label,
+                    color = if (idx == 0) CinemaTokens.Accent else CinemaTokens.TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = if (idx == 0) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (extraCount > 0) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(CinemaTokens.SurfaceElevated)
+                    .border(0.75.dp, CinemaTokens.CardBorder, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "+$extraCount 源",
+                    color = CinemaTokens.TextMuted,
+                    fontSize = 11.sp,
+                    maxLines = 1
+                )
             }
         }
     }

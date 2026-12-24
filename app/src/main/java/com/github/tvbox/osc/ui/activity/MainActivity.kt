@@ -63,6 +63,9 @@ class MainActivity : BaseVbActivity<ActivityMainBinding>() {
                     showLive = !hideLiveState.value,
                     onSelect = { index ->
                         goToTab(index)
+                    },
+                    onSearchClick = {
+                        jumpActivity(FastSearchActivity::class.java)
                     }
                 )
             }

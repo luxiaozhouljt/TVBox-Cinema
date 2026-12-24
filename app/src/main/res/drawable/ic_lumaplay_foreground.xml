@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LumaPlay 原创几何光影播放棱标（适配 108dp 自适应图标安全区，光学居中） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 左侧微倾光束柱 -->
+    <path
+        android:fillColor="#0A0A0B"
+        android:pathData="M37.4,37.8 C37.8,36.2 39.2,35.2 40.8,35.2 L42.8,35.2 C44.7,35.2 46.0,37.0 45.5,38.8 L38.6,70.2 C38.2,71.8 36.8,72.8 35.2,72.8 L33.2,72.8 C31.3,72.8 30.0,71.0 30.5,69.2 Z" />
+    <!-- 右侧圆角播放棱角 -->
+    <path
+        android:fillColor="#0A0A0B"
+        android:pathData="M50.5,38.4 C50.5,36.0 53.1,34.5 55.2,35.7 L76.6,48.3 C78.8,49.6 78.8,52.8 76.6,54.1 L55.2,66.7 C53.1,67.9 50.5,66.4 50.5,64.0 Z" />
+</vector>

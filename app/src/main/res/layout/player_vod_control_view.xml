@@ -62,7 +62,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:tag="vod_video_size"
-                    android:textColor="#F3C567"
+                    android:textColor="#F1F667"
                     android:textSize="12sp"
                     tools:text="1080P · 1920x1080" />
 
@@ -293,7 +293,7 @@
                 android:gravity="center"
                 android:paddingHorizontal="12dp"
                 android:paddingVertical="5dp"
-                android:textColor="#F3C567"
+                android:textColor="#F1F667"
                 android:textSize="12sp"
                 android:textStyle="bold"
                 android:visibility="gone"
@@ -613,7 +613,7 @@
         android:saveEnabled="false"
         android:tag="vod_control_loading"
         android:visibility="gone"
-        app:indicatorColor="#E5A93B"
+        app:indicatorColor="#F1F667"
         app:indicatorSize="48dp"
         app:trackCornerRadius="2dp"
         app:trackThickness="3dp"
@@ -666,7 +666,7 @@
             android:id="@+id/tv_speed"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="#F3C567"
+            android:textColor="#F1F667"
             android:textStyle="bold"
             android:text="2.0x"/>
     </LinearLayout>

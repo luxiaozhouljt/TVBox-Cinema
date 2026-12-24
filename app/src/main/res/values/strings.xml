@@ -1,8 +1,8 @@
 <resources>
     <!--  app名称   -->
-    <string name="app_name">TVBox</string>
+    <string name="app_name">LumaPlay</string>
 
-    <string name="about">TVBox-Mobile 是一款免费的 Android 影视播放器，兼容 TVBox 通用数据源配置，支持多线路切换、离线缓存与投屏。
+    <string name="about">LumaPlay 是一款免费的 Android 影视播放器，兼容 TVBox 通用数据源配置，支持多线路切换、离线缓存与投屏。
         \n开源许可：遵循 AGPL-3.0 协议；播放器内核使用 ExoPlayer (Apache-2.0) 与 IJKPlayer (LGPL-2.1+)，详情见源码仓库 LICENSE。
         </string>
 

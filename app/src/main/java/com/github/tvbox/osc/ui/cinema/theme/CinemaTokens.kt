@@ -4,36 +4,54 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * 暗黑影院沉浸风 Design Tokens（曜石黑 + 影院琥珀金 #E5A93B）
+ * LumaPlay 设计系统 Tokens（OLED 深黑 #0A0A0B + 双层暗面 #141416/#1D1D20 + 荧光柠檬黄 #F1F667）
  */
 object CinemaTokens {
-    val Bg = Color(0xFF090B10)
-    val BgDeep = Color(0xFF06070B)
-    val Surface = Color(0xFF11151F)
-    val SurfaceElevated = Color(0xFF181E2C)
-    val SurfaceHigher = Color(0xFF21283A)
-    val SurfaceGlass = Color(0xDD10141E)
-    val SurfacePill = Color(0x16FFFFFF)
+    val Bg = Color(0xFF0A0A0B)
+    val BgDeep = Color(0xFF050506)
+    val Surface = Color(0xFF141416)
+    val SurfaceElevated = Color(0xFF1D1D20)
+    val SurfaceHigher = Color(0xFF28282D)
+    val SurfaceGlass = Color(0xE0141416)
+    val SurfaceOverlay = Color(0x990A0A0B)
+    val SurfacePill = Color(0x22FFFFFF)
 
-    val CardBorder = Color(0x14FFFFFF)
-    val Divider = Color(0x12FFFFFF)
+    val CardBorder = Color(0x16FFFFFF)
+    val GlassBorder = Color(0x24FFFFFF)
+    val Divider = Color(0x14FFFFFF)
 
-    val Gold = Color(0xFFE5A93B)
-    val GoldBright = Color(0xFFF3C567)
-    val GoldSoft = Color(0x2EE5A93B)
-    val GoldBorder = Color(0x73E5A93B)
-    val OnGold = Color(0xFF110D04)
+    val Accent = Color(0xFFF1F667)
+    val Gold = Accent
+    val GoldBright = Color(0xFFF7FA9A)
+    val GoldSoft = Color(0x26F1F667)
+    val GoldBorder = Color(0x88F1F667)
+    val OnGold = Color(0xFF0A0A0B)
 
-    val TextPrimary = Color(0xFFF2F4F8)
-    val TextSecondary = Color(0xFF9AA3B5)
-    val TextMuted = Color(0xFF6B7487)
+    val TextPrimary = Color(0xFFF5F5F7)
+    val TextSecondary = Color(0xFFA3A3AB)
+    val TextMuted = Color(0xFF6E6E77)
 
-    val Danger = Color(0xFFEF5350)
-    val DangerSoft = Color(0x2EEF5350)
-    val Success = Color(0xFF4ADE80)
+    val NeutralBadgeBg = Color(0x33A3A3AB)
+    val LiveRed = Color(0xFFFF453A)
+    val Danger = Color(0xFFFF453A)
+    val DangerSoft = Color(0x2BFF453A)
+    val Positive = Color(0xFF30D158)
+    val PositiveSoft = Color(0x3330D158)
+    val Success = Positive
 
-    val CardRadius = 14.dp
+    // 设置与片库分组彩色圆角图标底色
+    val IconPurple = Color(0xFF7B61FF)
+    val IconBlue = Color(0xFF0A84FF)
+    val IconOrange = Color(0xFFFF9F0A)
+    val IconGreen = Color(0xFF30D158)
+    val IconRed = Color(0xFFFF453A)
+    val IconTeal = Color(0xFF32ADE6)
+    val IconIndigo = Color(0xFF5E5CE6)
+    val IconPink = Color(0xFFFF375F)
+
+    val CardRadius = 16.dp
     val PosterRadius = 12.dp
     val SheetRadius = 24.dp
     val PillRadius = 999.dp
+    val FloatingDockClearance = 92.dp
 }

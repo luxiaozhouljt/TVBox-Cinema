@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 暗黑影院进度条轨道：影院琥珀金 #E5A93B 进度 + 半透明缓冲 -->
+<!-- LumaPlay 播放器进度条轨道：荧光黄 #F1F667 进度 + 半透明缓冲 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape>
@@ -19,7 +19,7 @@
         <clip>
             <shape>
                 <corners android:radius="2dp" />
-                <solid android:color="#E5A93B" />
+                <solid android:color="#F1F667" />
             </shape>
         </clip>
     </item>
