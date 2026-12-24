@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -77,7 +78,7 @@ data class SearchCinemaUiState(
     val hasSearched: Boolean = false,
     val isSearching: Boolean = false,
     val history: List<String> = emptyList(),
-    val hotWords: List<String> = listOf("钢铁之泪", "大雄兔", "辛特尔", "大象之梦", "4K", "1080P"),
+    val hotWords: List<String> = listOf("电影", "电视剧", "动漫", "综艺", "纪录片", "4K"),
     val allHits: List<SearchHitItem> = emptyList(),
     val selectedSiteKey: String = ""
 )
@@ -363,6 +364,27 @@ fun SearchCinemaScreen(
                     actionLabel = "重新搜索",
                     onAction = { onSubmitSearch(state.query) }
                 )
+            } else if (state.isSearching && groupedResults.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            color = CinemaTokens.Accent,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Text(
+                            text = "正在多源聚合搜索…",
+                            color = CinemaTokens.TextSecondary,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),

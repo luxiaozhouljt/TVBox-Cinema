@@ -103,19 +103,38 @@ public class App extends MultiDexApplication {
     }
 
     private void putDefaultApi() {
-        String[] apis = getResources().getStringArray(R.array.api);
-        if(!Hawk.contains(HawkConfig.API_URL) && !Hawk.contains(HawkConfig.SUBSCRIPTIONS) && apis.length > 0 && !TextUtils.isEmpty(apis[0])){
-            List<Subscription> subscriptions = new ArrayList<>();
-            for (int i = 0; i < apis.length; i++) {
-                if (i==0){
-                    String defaultName = apis[0].startsWith("assets://") ? "默认公开源" : "订阅: 1";
-                    subscriptions.add(new Subscription(defaultName, apis[0]).setChecked(true));
-                    Hawk.put(HawkConfig.API_URL,apis[0]);
-                }else {
-                    subscriptions.add(new Subscription("订阅: "+(i+1), apis[i]));
+        // 清理历史残留的旧内置公开源配置，保持纯净无内置源
+        String savedApi = Hawk.get(HawkConfig.API_URL, "");
+        if (savedApi != null && savedApi.startsWith("assets://builtin/")) {
+            Hawk.put(HawkConfig.API_URL, "");
+        }
+        List<Subscription> savedSubs = Hawk.get(HawkConfig.SUBSCRIPTIONS, null);
+        if (savedSubs != null && !savedSubs.isEmpty()) {
+            boolean removed = false;
+            List<Subscription> cleaned = new ArrayList<>();
+            for (Subscription s : savedSubs) {
+                if (s != null && s.getUrl() != null && s.getUrl().startsWith("assets://builtin/")) {
+                    removed = true;
+                } else if (s != null) {
+                    cleaned.add(s);
                 }
             }
-            Hawk.put(HawkConfig.SUBSCRIPTIONS,subscriptions);
+            if (removed) {
+                Hawk.put(HawkConfig.SUBSCRIPTIONS, cleaned);
+            }
+        }
+        String[] apis = getResources().getStringArray(R.array.api);
+        if (!Hawk.contains(HawkConfig.API_URL) && !Hawk.contains(HawkConfig.SUBSCRIPTIONS) && apis.length > 0 && !TextUtils.isEmpty(apis[0])) {
+            List<Subscription> subscriptions = new ArrayList<>();
+            for (int i = 0; i < apis.length; i++) {
+                if (i == 0) {
+                    subscriptions.add(new Subscription("订阅: 1", apis[0]).setChecked(true));
+                    Hawk.put(HawkConfig.API_URL, apis[0]);
+                } else {
+                    subscriptions.add(new Subscription("订阅: " + (i + 1), apis[i]));
+                }
+            }
+            Hawk.put(HawkConfig.SUBSCRIPTIONS, subscriptions);
         }
     }
 

@@ -180,15 +180,19 @@ public class PlayUrlResolver {
     }
 
     public static String fetchText(String url) {
+        return fetchText(url, "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
+    }
+
+    public static String fetchText(String url, String userAgent) {
         try {
             // 扩展源与直播列表接口限时,防止解析阶段被黑洞连接卡死
             okhttp3.OkHttpClient client = com.github.tvbox.osc.util.OkGoHelper.getDefaultClient().newBuilder()
                     .callTimeout(30, TimeUnit.SECONDS).build();
-            okhttp3.Request request = new okhttp3.Request.Builder()
-                    .url(url)
-                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36")
-                    .build();
-            try (okhttp3.Response response = client.newCall(request).execute()) {
+            okhttp3.Request.Builder reqBuilder = new okhttp3.Request.Builder().url(url);
+            if (!TextUtils.isEmpty(userAgent)) {
+                reqBuilder.header("User-Agent", userAgent);
+            }
+            try (okhttp3.Response response = client.newCall(reqBuilder.build()).execute()) {
                 android.util.Log.d("DownloadTask", "resolve fetchText " + url + " -> HTTP " + response.code());
                 if (!response.isSuccessful() || response.body() == null) return null;
                 return response.body().string();

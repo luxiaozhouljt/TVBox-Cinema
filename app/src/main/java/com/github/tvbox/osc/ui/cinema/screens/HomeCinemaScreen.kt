@@ -210,28 +210,71 @@ fun HomeCinemaScreen(
                                 title = "片源加载失败",
                                 subtitle = state.bootError,
                                 actionLabel = "重试加载",
-                                onAction = onRefreshAll
+                                onAction = onRefreshAll,
+                                secondaryActionLabel = "订阅管理",
+                                onSecondaryAction = onOpenSubscriptions,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(bottom = CinemaTokens.FloatingDockClearance)
                             )
                         }
 
                         activeTab == null -> {
                             CinemaEmptyState(
-                                icon = CinemaIcons.MovieFilter,
-                                title = "暂无可用影视源",
-                                subtitle = "可在「订阅管理」切换或导入新的 TVBox 源",
-                                actionLabel = "管理订阅",
-                                onAction = onOpenSubscriptions
+                                icon = CinemaIcons.Subscriptions,
+                                title = "尚未配置订阅源",
+                                subtitle = "请点击下方按钮导入外部 TVBox 订阅地址或本地配置文件",
+                                actionLabel = "添加订阅源",
+                                onAction = onOpenSubscriptions,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(bottom = CinemaTokens.FloatingDockClearance)
                             )
                         }
 
                         activeTab.id == "my0" -> {
-                            CinemaEmptyState(
-                                icon = CinemaIcons.MovieFilter,
-                                title = "暂无推荐影片",
-                                subtitle = "可切换顶部分类标签浏览或刷新当前片源",
-                                actionLabel = "刷新片源",
-                                onAction = onRefreshAll
-                            )
+                            if (state.continueWatching.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(top = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    CinemaSectionHeader(
+                                        title = "继续观看",
+                                        trailingText = "断点续播",
+                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                    )
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 16.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        items(state.continueWatching.take(10)) { item ->
+                                            ContinueWatchingWideCard(
+                                                vodInfo = item,
+                                                onClick = { onClickHistory(item) }
+                                            )
+                                        }
+                                    }
+                                    CinemaEmptyState(
+                                        icon = CinemaIcons.MovieFilter,
+                                        title = "当前站点暂无精选推荐",
+                                        subtitle = "可切换顶部分类标签浏览或切换其他站点",
+                                        actionLabel = "切换站点",
+                                        onAction = onOpenSiteSwitch
+                                    )
+                                }
+                            } else {
+                                CinemaEmptyState(
+                                    icon = CinemaIcons.MovieFilter,
+                                    title = "暂无推荐影片",
+                                    subtitle = "可切换顶部分类标签浏览或刷新当前片源",
+                                    actionLabel = "刷新片源",
+                                    onAction = onRefreshAll,
+                                    secondaryActionLabel = "订阅管理",
+                                    onSecondaryAction = onOpenSubscriptions
+                                )
+                            }
                         }
 
                         else -> {
@@ -618,6 +661,7 @@ private fun FeaturedHomeFeed(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ImmersiveHeroPage(
     video: Movie.Video,
@@ -700,10 +744,11 @@ private fun ImmersiveHeroPage(
                 overflow = TextOverflow.Ellipsis
             )
 
-            // 元信息与规格小方标
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            // 元信息与规格小方标（使用 FlowRow + 限宽，兼容外部源长更新备注不裁切）
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 val metaParts = listOfNotNull(
                     video.type?.takeIf { it.isNotBlank() },
@@ -719,7 +764,10 @@ private fun ImmersiveHeroPage(
                     )
                 }
                 if (!video.note.isNullOrBlank()) {
-                    CinemaSpecBadge(text = video.note)
+                    CinemaSpecBadge(
+                        text = video.note,
+                        modifier = Modifier.widthIn(max = 180.dp)
+                    )
                 }
             }
 
@@ -839,31 +887,28 @@ private fun ContinueWatchingWideCard(
                     modifier = Modifier.size(18.dp)
                 )
             }
-            // 左下集数说明
-            Text(
-                text = note,
-                color = CinemaTokens.TextPrimary,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            // 左下集数说明（带荧光黄竖条标识，不伪造虚假进度百分比）
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
-            )
-            // 荧光黄续播进度条
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .background(Color(0x38FFFFFF))
+                    .padding(start = 8.dp, end = 8.dp, bottom = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.55f)
-                        .height(3.dp)
+                        .width(2.5.dp)
+                        .height(10.dp)
+                        .clip(CircleShape)
                         .background(CinemaTokens.Accent)
+                )
+                Text(
+                    text = note,
+                    color = CinemaTokens.TextPrimary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

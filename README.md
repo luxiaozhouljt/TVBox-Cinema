@@ -17,20 +17,16 @@
   - 双内核 ExoPlayer（硬解优先 + FFmpeg 软解回退）与 IJKPlayer，支持 HLS / DASH / MP4，提供多码率自适应清晰度切换、播放失败自动软解回退及明确的重试 / 换线 / 换核入口。
   - **无拉伸双画面模式**：全屏与设置项仅保留 **「正常适配」**（原比例完整显示）与 **「铺满全屏」**（等比裁剪铺满），全屏底栏支持一键切换；横竖屏自适应并适配刘海屏 / 挖孔屏 / 曲面屏（`SHORT_EDGES` + `WindowInsetsCompat.Type.displayCutout()` 安全区避让）。
   - 等宽 2/3/4 列全屏右侧选集抽屉、进度拖动、音量/亮度手势、长按倍速、锁屏、画中画（PiP）与 DLNA 投屏。
-- **开箱可验证公开源 & 纯净无广告**
-  - 内置公开授权、无贴片广告、直连可播的测试片库（Blender 开源电影、DASH-IF、Apple 官方 HLS、MDN CC0），真实分辨率与视频流一致；支持在 **「我的 → 订阅管理」** 导入个人外部 TVBox 订阅源（网络地址或本地配置文件）。
+- **纯净无内置源 & 零广告**
+  - 不捆绑任何第三方片源或演示广告流，首次启动通过 **「添加订阅源 / 我的 → 订阅管理」** 导入外部 TVBox 订阅地址（网络地址或本地配置文件），切源即时生效。
   - 移除开屏/贴片广告、第三方外部热搜联想请求、外链下载提示与无关弹窗。
 
 ---
 
-## 内置源位置与维护
+## 订阅源配置说明
 
-- 订阅入口：`app/src/main/assets/builtin/config.json`（默认 `assets://builtin/config.json`）
-- 片库配置：`app/src/main/assets/builtin/catalog_main.json`、`catalog_test.json`
-- 离线海报：`app/src/main/assets/builtin/posters/*.png`
-- 本地解析：`app/src/main/java/com/github/tvbox/osc/api/BuiltinCatalogSpider.java`
-
-> **片源范围说明**：内置源仅收录公开合法、无版权争议的开源影视与标准流媒体，用于开箱验证分类、筛选、搜索、多线路与清晰度切换；如需商业剧集或综艺资源，请在应用内自行导入外部订阅源。
+- 首次启动后点击首页 **「添加订阅源」**（或前往 **「我的 → 订阅管理」**）即可添加网络 TVBox 订阅地址、多仓地址或本地 JSON/TXT 配置文件。
+- 直播源可在订阅内配置，也可在 **「设置 → 自定义直播源地址」** 独立指定 M3U / M3U8 / TXT / JSON 地址。
 
 ---
 
@@ -75,4 +71,3 @@
 - [q215613905/TVBoxOS](https://github.com/q215613905/TVBoxOS)
 - [ExoPlayer](https://github.com/google/ExoPlayer)（Apache-2.0）
 - [IJKPlayer](https://github.com/bilibili/ijkplayer)（LGPL-2.1+）
-- 内置公开片源版权归各自创作者所有：Blender Foundation（CC-BY 3.0 / CC-BY 2.5）、DASH-IF、Apple Streaming Samples、MDN（CC0）。

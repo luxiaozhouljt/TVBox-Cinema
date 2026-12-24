@@ -42,6 +42,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -699,6 +701,8 @@ fun CinemaEmptyState(
     subtitle: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    secondaryActionLabel: String? = null,
+    onSecondaryAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -727,29 +731,54 @@ fun CinemaEmptyState(
         Text(
             text = title,
             color = CinemaTokens.TextPrimary,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
         )
         if (!subtitle.isNullOrBlank()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = subtitle,
                 color = CinemaTokens.TextSecondary,
-                fontSize = 12.sp
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                textAlign = TextAlign.Center
             )
         }
-        if (!actionLabel.isNullOrBlank() && onAction != null) {
-            Spacer(Modifier.height(18.dp))
-            Button(
-                onClick = onAction,
-                shape = RoundedCornerShape(CinemaTokens.PillRadius),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CinemaTokens.Accent,
-                    contentColor = CinemaTokens.OnGold
-                ),
-                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
+        val hasPrimary = !actionLabel.isNullOrBlank() && onAction != null
+        val hasSecondary = !secondaryActionLabel.isNullOrBlank() && onSecondaryAction != null
+        if (hasPrimary || hasSecondary) {
+            Spacer(Modifier.height(20.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = actionLabel, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                if (hasPrimary) {
+                    Button(
+                        onClick = onAction!!,
+                        shape = RoundedCornerShape(CinemaTokens.PillRadius),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CinemaTokens.Accent,
+                            contentColor = CinemaTokens.OnGold
+                        ),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+                    ) {
+                        Text(text = actionLabel!!, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (hasSecondary) {
+                    OutlinedButton(
+                        onClick = onSecondaryAction!!,
+                        shape = RoundedCornerShape(CinemaTokens.PillRadius),
+                        border = BorderStroke(1.dp, CinemaTokens.GlassBorder),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = CinemaTokens.TextPrimary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                    ) {
+                        Text(text = secondaryActionLabel!!, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
             }
         }
     }

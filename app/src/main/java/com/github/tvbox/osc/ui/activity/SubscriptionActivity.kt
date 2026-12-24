@@ -166,16 +166,22 @@ class SubscriptionActivity : BaseVbActivity<ActivitySubscriptionBinding>() {
 
     private fun deleteSubscription(position: Int) {
         if (position !in mSubscriptions.indices) return
-        if (mSubscriptions[position].isChecked) {
-            ToastUtils.showShort("不能删除当前使用的订阅")
-            return
-        }
+        val target = mSubscriptions[position]
+        val wasChecked = target.isChecked
         MaterialAlertDialogBuilder(this)
             .setTitle("删除订阅")
-            .setMessage("确定删除「${mSubscriptions[position].name}」吗？")
+            .setMessage("确定删除「${target.name}」吗？")
             .setNegativeButton("取消", null)
             .setPositiveButton("确定") { _, _ ->
                 mSubscriptions.removeAt(position)
+                if (wasChecked) {
+                    if (mSubscriptions.isNotEmpty()) {
+                        mSubscriptions[0].setChecked(true)
+                        mSelectedUrl = mSubscriptions[0].url
+                    } else {
+                        mSelectedUrl = ""
+                    }
+                }
                 publishSubs(sort = false)
             }
             .show()
@@ -336,7 +342,7 @@ class SubscriptionActivity : BaseVbActivity<ActivitySubscriptionBinding>() {
     override fun finish() {
         // 必须在跳转 MainActivity 之前落盘，避免 finish() 早于 onPause() 导致首页读到旧订阅地址
         persistSubscriptions()
-        if (!TextUtils.isEmpty(mSelectedUrl) && mBeforeUrl != mSelectedUrl) {
+        if (mBeforeUrl != mSelectedUrl) {
             mBeforeUrl = mSelectedUrl
             val intent = Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP

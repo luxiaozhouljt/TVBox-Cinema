@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -34,6 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,6 +56,7 @@ private val cinemaDockTabs = listOf(
 
 /**
  * STRICHKA 风格分体悬浮底部导航栏：左侧磨砂主胶囊（自动适配隐藏直播）+ 右侧独立圆形搜索球
+ * 说明：底部系统手势条避让已由 BaseActivity.applyNavigationBarInset() 统一施加，此处不再叠加 navigationBarsPadding()
  */
 @Composable
 fun CinemaBottomDock(
@@ -76,19 +79,18 @@ fun CinemaBottomDock(
                     1.0f to Color(0xEE0A0A0B)
                 )
             )
-            .navigationBarsPadding()
-            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp)
+            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // 左侧主悬浮胶囊
+            // 左侧主悬浮胶囊：使用 heightIn 避免在任何字体/AutoSize 缩放下截断中文底部
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(58.dp),
+                    .heightIn(min = 60.dp),
                 shape = RoundedCornerShape(999.dp),
                 color = CinemaTokens.SurfaceGlass,
                 border = BorderStroke(1.dp, CinemaTokens.GlassBorder),
@@ -97,7 +99,7 @@ fun CinemaBottomDock(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                        .padding(horizontal = 5.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -132,13 +134,19 @@ fun CinemaBottomDock(
                                 tint = contentColor,
                                 modifier = Modifier.size(20.dp)
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(3.dp))
+                            @Suppress("DEPRECATION")
                             Text(
                                 text = tab.title,
                                 color = contentColor,
-                                fontSize = 10.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1
+                                style = TextStyle(
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                ),
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -148,7 +156,7 @@ fun CinemaBottomDock(
             // 右侧独立悬浮圆形搜索按钮（一键直达多源聚合搜索）
             Surface(
                 onClick = onSearchClick,
-                modifier = Modifier.size(58.dp),
+                modifier = Modifier.size(60.dp),
                 shape = CircleShape,
                 color = CinemaTokens.SurfaceGlass,
                 border = BorderStroke(1.dp, CinemaTokens.GlassBorder),

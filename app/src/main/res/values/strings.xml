@@ -13,7 +13,7 @@
              </string>
 
     <string name="subs_tip">
-        默认内置公开影视源；如需更多影视源，可点击右上角添加外部订阅地址。
+        暂未内置影视源；请点击右上角「添加」导入外部 TVBox 订阅地址或本地配置文件。
              </string>
 
     <string-array name="doh_name">
@@ -30,9 +30,7 @@
         <item>https://doh.360.cn/dns-query</item>
     </string-array>
 
-    <string-array name="api">
-        <item>assets://builtin/config.json</item>
-    </string-array>
+    <string-array name="api" />
     <string name="back">返回</string>
     <string name="pip">画中画</string>
     <string name="cast">投屏</string>

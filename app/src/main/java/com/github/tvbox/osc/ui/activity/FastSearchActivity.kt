@@ -261,10 +261,6 @@ class FastSearchActivity : BaseVbActivity<ActivityFastSearchBinding>() {
 
     private fun matchSearchResult(video: Movie.Video, keyword: String?): Boolean {
         if (TextUtils.isEmpty(keyword)) return false
-        val src = ApiConfig.get().getSource(video.sourceKey)
-        if (src != null && src.api != null && src.api.startsWith("builtin://")) {
-            return true
-        }
         val haystack = listOfNotNull(
             video.name,
             video.note,

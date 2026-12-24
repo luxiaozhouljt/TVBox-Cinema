@@ -74,7 +74,16 @@ public class ApiConfig {
 
     private JarLoader jarLoader = new JarLoader();
     private JsLoader jsLoader = new JsLoader();
-    private final ConcurrentHashMap<String, Spider> builtinSpiders = new ConcurrentHashMap<>();
+
+    /** 切换或清空订阅前彻底清理旧订阅的站点/线路/直播运行时状态，防止新订阅加载期间或失败后残留旧源名称 */
+    public synchronized void clearRuntimeConfig() {
+        if (sourceBeanList != null) sourceBeanList.clear();
+        mHomeSource = null;
+        mDefaultParse = null;
+        if (parseBeanList != null) parseBeanList.clear();
+        if (liveChannelGroupList != null) liveChannelGroupList.clear();
+        spider = null;
+    }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -147,33 +156,17 @@ public class ApiConfig {
             HeavyTaskUtil.executeNewTask(() -> loadConfig(useCache, callback, activity));
             return;
         }
-        String apiUrl = Hawk.get(HawkConfig.API_URL, "");
-        if (apiUrl.isEmpty()) {
-            callback.error("-1");
-            return;
-        }
-        if (apiUrl.startsWith("assets://")) {
-            String assetPath = apiUrl.substring("assets://".length());
-            try (InputStream is = App.getInstance().getAssets().open(assetPath);
-                 BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-                StringBuilder sb = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    sb.append(line).append('\n');
-                }
-                parseJson(apiUrl, sb.toString());
-                postOnMain(callback::success);
-            } catch (Throwable th) {
-                th.printStackTrace();
-                postOnMain(() -> callback.error("读取内置配置失败"));
-            }
+        String apiUrl = Hawk.get(HawkConfig.API_URL, "").trim();
+        if (apiUrl.isEmpty() || apiUrl.startsWith("assets://builtin/")) {
+            clearRuntimeConfig();
+            postOnMain(() -> callback.error("-1"));
             return;
         }
         File cache = new File(App.getInstance().getFilesDir().getAbsolutePath() + "/" + MD5.encode(apiUrl));
         if (useCache && cache.exists()) {
             try {
                 parseJson(apiUrl, cache);
-                callback.success();
+                postOnMain(callback::success);
                 return;
             } catch (Throwable th) {
                 th.printStackTrace();
@@ -193,7 +186,7 @@ public class ApiConfig {
         } else if (apiUrl.startsWith("clan")) {
             configUrl = clanToAddress(apiUrl);
         } else if (!apiUrl.startsWith("http")) {
-            configUrl = "http://" + configUrl;
+            configUrl = "http://" + apiUrl;
         } else {
             configUrl = apiUrl;
         }
@@ -203,7 +196,7 @@ public class ApiConfig {
         if (!useCache && cache.exists()) {
             try {
                 parseJson(apiUrl, cache);
-                callback.success();
+                postOnMain(callback::success);
                 refreshConfigQuietly(apiUrl, configUrl, configKey, cache);
                 return;
             } catch (Throwable th) {
@@ -283,9 +276,18 @@ public class ApiConfig {
         });
     }
 
+    /** 优先使用 TVBox 通用 okhttp/3.15 UA 拉取配置，失败时自动回退浏览器 UA 提升网关兼容性 */
+    private String fetchConfigRaw(String configUrl) {
+        String body = PlayUrlResolver.fetchText(configUrl, userAgent);
+        if (body == null || body.trim().isEmpty()) {
+            body = PlayUrlResolver.fetchText(configUrl);
+        }
+        return body;
+    }
+
     /** 阻塞拉取订阅配置并应用(必须后台线程); 失败时回退本地缓存, 全部失败才报错回主线程 */
     private void fetchAndApplyConfig(String apiUrl, String configUrl, String configKey, File cache, LoadConfigCallback callback) {
-        String json = PlayUrlResolver.fetchText(configUrl);
+        String json = fetchConfigRaw(configUrl);
         if (json != null && !json.isEmpty()) {
             try {
                 json = readConfigBody(apiUrl, configKey, json);
@@ -316,7 +318,7 @@ public class ApiConfig {
     private void refreshConfigQuietly(String apiUrl, String configUrl, String configKey, File cache) {
         HeavyTaskUtil.executeNewTask(() -> {
             try {
-                String json = PlayUrlResolver.fetchText(configUrl);
+                String json = fetchConfigRaw(configUrl);
                 if (json == null || json.isEmpty()) return;
                 json = readConfigBody(apiUrl, configKey, json);
                 String old = readTextFile(cache);
@@ -705,15 +707,6 @@ public class ApiConfig {
     }
 
     public Spider getCSP(SourceBean sourceBean) {
-        if (sourceBean != null && sourceBean.getApi() != null && sourceBean.getApi().startsWith("builtin://")) {
-            String cacheKey = sourceBean.getKey() + "|" + sourceBean.getExt();
-            Spider cached = builtinSpiders.get(cacheKey);
-            if (cached != null) return cached;
-            BuiltinCatalogSpider builtin = new BuiltinCatalogSpider();
-            builtin.init(App.getInstance(), sourceBean.getExt());
-            builtinSpiders.put(cacheKey, builtin);
-            return builtin;
-        }
         boolean js = sourceBean.getApi().endsWith(".js") || sourceBean.getApi().contains(".js?");
         if (js) return jsLoader.getSpider(sourceBean.getKey(), sourceBean.getApi(), sourceBean.getExt(), sourceBean.getJar());
         return jarLoader.getSpider(sourceBean.getKey(), sourceBean.getApi(), sourceBean.getExt(), sourceBean.getJar());

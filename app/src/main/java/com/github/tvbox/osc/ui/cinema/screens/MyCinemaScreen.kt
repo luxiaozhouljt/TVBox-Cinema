@@ -38,7 +38,7 @@ import com.github.tvbox.osc.ui.cinema.theme.CinemaTokens
 
 data class MyCinemaUiState(
     val versionText: String = "v3.1.1",
-    val activeSubName: String = "默认公开源",
+    val activeSubName: String = "未配置订阅",
     val siteCount: Int = 0,
     val historyCount: Int = 0,
     val collectCount: Int = 0,

@@ -19,6 +19,7 @@ import com.github.tvbox.osc.bean.AbsXml
 import com.github.tvbox.osc.bean.Movie
 import com.github.tvbox.osc.bean.MovieSort
 import com.github.tvbox.osc.bean.SourceBean
+import com.github.tvbox.osc.bean.Subscription
 import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
 import com.github.tvbox.osc.constant.IntentKey
@@ -170,15 +171,56 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
         }
     }
 
+    private fun resolveActiveSubscriptionName(): String {
+        val apiUrl = Hawk.get(HawkConfig.API_URL, "").trim()
+        if (apiUrl.isEmpty()) return "未配置订阅"
+        try {
+            val subs: List<Subscription>? = Hawk.get(HawkConfig.SUBSCRIPTIONS, null)
+            if (subs != null) {
+                val checked = subs.firstOrNull { it.isChecked && !it.name.isNullOrBlank() }
+                if (checked != null) return checked.name
+                val matched = subs.firstOrNull { it.url == apiUrl && !it.name.isNullOrBlank() }
+                if (matched != null) return matched.name
+            }
+        } catch (_: Throwable) {
+        }
+        return "加载中..."
+    }
+
     private fun initData() {
         val mainActivity = mActivity as? MainActivity
         onlyConfigChanged = mainActivity?.useCacheConfig ?: false
 
-        val home = ApiConfig.get().homeSourceBean
-        if (home != null && !home.name.isNullOrEmpty()) {
-            uiState.value = uiState.value.copy(siteName = home.name, activeSiteKey = home.key ?: "")
+        val apiUrl = Hawk.get(HawkConfig.API_URL, "").trim()
+        if (apiUrl.isEmpty()) {
+            ApiConfig.get().clearRuntimeConfig()
+            dataInitOk = false
+            jarInitOk = false
+            uiState.value = uiState.value.copy(
+                siteName = "未配置订阅",
+                activeSiteKey = "",
+                availableSites = emptyList(),
+                isBootLoading = false,
+                bootError = null,
+                tabs = emptyList(),
+                featuredVideos = emptyList(),
+                categoryFeeds = emptyMap()
+            )
+            return
         }
-        uiState.value = uiState.value.copy(isBootLoading = true, bootError = null)
+
+        val home = if (dataInitOk) ApiConfig.get().homeSourceBean else null
+        val displaySiteName = if (home != null && !home.name.isNullOrEmpty()) {
+            home.name
+        } else {
+            resolveActiveSubscriptionName()
+        }
+        uiState.value = uiState.value.copy(
+            siteName = displaySiteName,
+            activeSiteKey = if (home != null) (home.key ?: "") else "",
+            isBootLoading = true,
+            bootError = null
+        )
 
         HeavyTaskUtil.executeNewTask {
             when {
@@ -216,13 +258,25 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
             override fun error(msg: String) {
                 if (msg.equals("-1", ignoreCase = true)) {
                     mHandler.post {
-                        dataInitOk = true
-                        jarInitOk = true
-                        initData()
+                        dataInitOk = false
+                        jarInitOk = false
+                        uiState.value = uiState.value.copy(
+                            siteName = "未配置订阅",
+                            activeSiteKey = "",
+                            availableSites = emptyList(),
+                            isBootLoading = false,
+                            bootError = null,
+                            tabs = emptyList(),
+                            featuredVideos = emptyList(),
+                            categoryFeeds = emptyMap()
+                        )
                     }
                 } else {
                     mHandler.post {
                         uiState.value = uiState.value.copy(
+                            siteName = resolveActiveSubscriptionName(),
+                            activeSiteKey = "",
+                            availableSites = emptyList(),
                             isBootLoading = false,
                             bootError = msg.ifBlank { "订阅加载失败，请重试或切换订阅源" }
                         )
@@ -443,10 +497,20 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
         OkGo.getInstance().cancelTag("home_cat_list")
         categoryRequestTokens.clear()
         folderStacks.clear()
-        val home = ApiConfig.get().homeSourceBean
+        if (reloadFullConfig) {
+            // 切换订阅源或清空订阅时必须立即清掉旧订阅的站点缓存，防止右上角继续显示旧源名
+            ApiConfig.get().clearRuntimeConfig()
+        }
+        val home = if (reloadFullConfig) null else ApiConfig.get().homeSourceBean
+        val nextSiteName = if (home != null && !home.name.isNullOrEmpty()) {
+            home.name
+        } else {
+            resolveActiveSubscriptionName()
+        }
         uiState.value = uiState.value.copy(
-            siteName = if (!reloadFullConfig && home != null && !home.name.isNullOrEmpty()) home.name else uiState.value.siteName,
-            activeSiteKey = if (!reloadFullConfig && home != null) (home.key ?: "") else "",
+            siteName = nextSiteName,
+            activeSiteKey = if (home != null) (home.key ?: "") else "",
+            availableSites = if (reloadFullConfig) emptyList() else uiState.value.availableSites,
             isBootLoading = true,
             bootError = null,
             tabs = emptyList(),

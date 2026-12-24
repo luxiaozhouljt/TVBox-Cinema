@@ -240,14 +240,18 @@ public class LiveFragment extends BaseLazyFragment {
         if (liveRoot != null) {
             ViewCompat.setOnApplyWindowInsetsListener(liveRoot, (v, insets) -> {
                 int top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
-                if (v.getPaddingTop() != top) v.setPadding(0, top, 0, 0);
+                if (v.getPaddingTop() != top) {
+                    v.setPadding(v.getPaddingLeft(), top, v.getPaddingRight(), v.getPaddingBottom());
+                }
                 return insets;
             });
             liveRoot.post(() -> {
                 WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(liveRoot);
                 if (rootInsets == null) return;
                 int top = rootInsets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
-                if (liveRoot.getPaddingTop() != top) liveRoot.setPadding(0, top, 0, 0);
+                if (liveRoot.getPaddingTop() != top) {
+                    liveRoot.setPadding(liveRoot.getPaddingLeft(), top, liveRoot.getPaddingRight(), liveRoot.getPaddingBottom());
+                }
             });
         }
 

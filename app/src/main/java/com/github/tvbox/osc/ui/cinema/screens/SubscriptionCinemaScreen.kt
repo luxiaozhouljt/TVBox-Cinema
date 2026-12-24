@@ -211,14 +211,12 @@ fun SubscriptionCinemaScreen(
                                     onClick = { onCopy(index) }
                                 )
                                 Spacer(Modifier.weight(1f))
-                                if (!checked) {
-                                    SubMiniAction(
-                                        icon = CinemaIcons.DeleteOutline,
-                                        label = "删除",
-                                        danger = true,
-                                        onClick = { onDelete(index) }
-                                    )
-                                }
+                                SubMiniAction(
+                                    icon = CinemaIcons.DeleteOutline,
+                                    label = "删除",
+                                    danger = true,
+                                    onClick = { onDelete(index) }
+                                )
                             }
                         }
                     }
