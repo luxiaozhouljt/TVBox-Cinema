@@ -906,10 +906,18 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
     protected void onDestroy() {
         registerActionReceiver(false);
         super.onDestroy();
-        unregisterReceiver(mBatteryReceiver);
+        try {
+            if (mBatteryReceiver != null) {
+                unregisterReceiver(mBatteryReceiver);
+            }
+        } catch (Throwable ignored) {
+        }
         // 注销广播接收器
         if (mHomeKeyReceiver != null) {
-            unregisterReceiver(mHomeKeyReceiver);
+            try {
+                unregisterReceiver(mHomeKeyReceiver);
+            } catch (Throwable ignored) {
+            }
             mHomeKeyReceiver = null;
         }
 
@@ -1156,11 +1164,19 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
      */
     private void registerActionReceiver(boolean isRegister) {
         if (isRegister) {
+            if (mRemoteActionReceiver != null) {
+                try {
+                    unregisterReceiver(mRemoteActionReceiver);
+                } catch (Throwable ignored) {
+                }
+                mRemoteActionReceiver = null;
+            }
             mRemoteActionReceiver = new BroadcastReceiver() {
 
                 @Override
                 public void onReceive(Context context, Intent intent) {
-                    if (intent == null || !intent.getAction().equals(IntentKey.BROADCAST_ACTION) || playFragment.getController() == null) {
+                    if (intent == null || !IntentKey.BROADCAST_ACTION.equals(intent.getAction())
+                            || playFragment == null || playFragment.getController() == null) {
                         return;
                     }
 
@@ -1178,10 +1194,18 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
                     }
                 }
             };
-            registerReceiver(mRemoteActionReceiver, new IntentFilter(IntentKey.BROADCAST_ACTION));
+            androidx.core.content.ContextCompat.registerReceiver(
+                    this,
+                    mRemoteActionReceiver,
+                    new IntentFilter(IntentKey.BROADCAST_ACTION),
+                    androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+            );
         } else {
             if (mRemoteActionReceiver != null) {
-                unregisterReceiver(mRemoteActionReceiver);
+                try {
+                    unregisterReceiver(mRemoteActionReceiver);
+                } catch (Throwable ignored) {
+                }
                 mRemoteActionReceiver = null;
             }
             if (playFragment != null
@@ -1204,8 +1228,21 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
      */
     private void playServerSwitch(boolean open) {
         if (open) {
-            VodInfo.VodSeries vod = vodInfo.seriesMap.get(vodInfo.playFlag).get(vodInfo.playIndex);
-            PlayService.start(playFragment.getPlayer(), vodInfo.name + "&&" + vod.name);
+            if (playFragment == null || playFragment.getPlayer() == null || vodInfo == null) {
+                return;
+            }
+            String title = TextUtils.isEmpty(vodInfo.name) ? "LumaPlay" : vodInfo.name;
+            String epName = "正在播放";
+            if (vodInfo.seriesMap != null && vodInfo.playFlag != null) {
+                List<VodInfo.VodSeries> list = vodInfo.seriesMap.get(vodInfo.playFlag);
+                if (list != null && vodInfo.playIndex >= 0 && vodInfo.playIndex < list.size()) {
+                    VodInfo.VodSeries vod = list.get(vodInfo.playIndex);
+                    if (vod != null && !TextUtils.isEmpty(vod.name)) {
+                        epName = vod.name;
+                    }
+                }
+            }
+            PlayService.start(playFragment.getPlayer(), title + "&&" + epName);
             registerActionReceiver(true);
         } else {
             if (ServiceUtils.isServiceRunning(PlayService.class)) {

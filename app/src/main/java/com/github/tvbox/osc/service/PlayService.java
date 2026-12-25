@@ -32,7 +32,7 @@ import org.json.JSONObject;
 
 public class PlayService extends Service {
 
-    static String videoInfo = "TVBox&&第一集";
+    static String videoInfo = "LumaPlay&&正在播放";
     private static MyVideoView videoView;
 
     public static void start(MyVideoView controller,String currentVideoInfo) {
@@ -54,7 +54,7 @@ public class PlayService extends Service {
         super.onCreate();
         EventBus.getDefault().register(this);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel notificationChannel = new NotificationChannel(CHANNEL_ID, "My Channel", NotificationManager.IMPORTANCE_DEFAULT);
+            NotificationChannel notificationChannel = new NotificationChannel(CHANNEL_ID, "LumaPlay 后台播放", NotificationManager.IMPORTANCE_LOW);
             NotificationManager notificationManager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             notificationManager.createNotificationChannel(notificationChannel);
         }
@@ -63,7 +63,11 @@ public class PlayService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(NOTIFICATION_ID, buildNotification());
-        videoView.start();
+        if (videoView != null) {
+            videoView.start();
+        } else {
+            stopSelf();
+        }
         return START_NOT_STICKY;
     }
 
@@ -77,15 +81,17 @@ public class PlayService extends Service {
         }
     }
 
-    private Notification buildNotification(){
-
-        String title = videoInfo.split("&&")[0];
-        String episodes = videoInfo.split("&&")[1];
+    private Notification buildNotification() {
+        String safeInfo = videoInfo == null ? "" : videoInfo;
+        String[] parts = safeInfo.split("&&", 2);
+        String title = (parts.length > 0 && !parts[0].trim().isEmpty()) ? parts[0].trim() : "LumaPlay";
+        String episodes = (parts.length > 1 && !parts[1].trim().isEmpty()) ? parts[1].trim() : "后台播放中";
+        boolean playing = videoView != null && videoView.isPlaying();
         // 展开布局
         RemoteViews remoteViews = new RemoteViews(getPackageName(), R.layout.notification_player);
         remoteViews.setTextViewText(R.id.tv_title, title);
-        remoteViews.setTextViewText(R.id.tv_subtitle, "正在播放: "+episodes);
-        remoteViews.setImageViewResource(R.id.iv_play_pause,videoView.isPlaying()?R.drawable.ic_notify_pause:R.drawable.ic_notify_play);
+        remoteViews.setTextViewText(R.id.tv_subtitle, "正在播放: " + episodes);
+        remoteViews.setImageViewResource(R.id.iv_play_pause, playing ? R.drawable.ic_notify_pause : R.drawable.ic_notify_play);
         // 创建通知栏操作
         remoteViews.setOnClickPendingIntent(R.id.iv_previous, getPendingIntent(IntentKey.BROADCAST_ACTION_PREV));
         remoteViews.setOnClickPendingIntent(R.id.iv_play_pause, getPendingIntent(IntentKey.BROADCAST_ACTION_PLAYPAUSE));

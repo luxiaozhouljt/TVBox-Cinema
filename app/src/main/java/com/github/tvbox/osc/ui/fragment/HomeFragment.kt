@@ -125,7 +125,8 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
                 ?: emptyList()
 
             uiState.value = uiState.value.copy(
-                siteName = homeBean?.name?.takeIf { it.isNotBlank() } ?: "LumaPlay",
+                siteName = homeBean?.name?.takeIf { it.isNotBlank() } ?: resolveActiveSubscriptionName(),
+                hasSubscription = Hawk.get(HawkConfig.API_URL, "").trim().isNotEmpty(),
                 activeSiteKey = homeKey,
                 isBootLoading = false,
                 bootError = null,
@@ -198,6 +199,7 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
             jarInitOk = false
             uiState.value = uiState.value.copy(
                 siteName = "未配置订阅",
+                hasSubscription = false,
                 activeSiteKey = "",
                 availableSites = emptyList(),
                 isBootLoading = false,
@@ -217,6 +219,7 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
         }
         uiState.value = uiState.value.copy(
             siteName = displaySiteName,
+            hasSubscription = true,
             activeSiteKey = if (home != null) (home.key ?: "") else "",
             isBootLoading = true,
             bootError = null
@@ -262,6 +265,7 @@ class HomeFragment : BaseVbFragment<FragmentHomeBinding>() {
                         jarInitOk = false
                         uiState.value = uiState.value.copy(
                             siteName = "未配置订阅",
+                            hasSubscription = false,
                             activeSiteKey = "",
                             availableSites = emptyList(),
                             isBootLoading = false,

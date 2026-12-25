@@ -229,10 +229,18 @@ class FastSearchActivity : BaseVbActivity<ActivityFastSearchBinding>() {
             requestList.add(0, home)
         }
 
+        val allSearchable = requestList.filter { it.isSearchable }
+        val checked = mCheckSources
+        val filtered = if (checked != null && checked.isNotEmpty()) {
+            val matched = allSearchable.filter { checked.containsKey(it.key) }
+            // 若远程同地址订阅更换了站点 key 导致旧勾选交集为空，自动回退全量可搜索源，避免搜出 0 结果
+            if (matched.isNotEmpty()) matched else allSearchable
+        } else {
+            allSearchable
+        }
+
         val siteKeys = ArrayList<String>()
-        for (bean in requestList) {
-            if (!bean.isSearchable) continue
-            if (mCheckSources != null && !mCheckSources!!.containsKey(bean.key)) continue
+        for (bean in filtered) {
             siteKeys.add(bean.key)
             keyToName[bean.key] = bean.name ?: bean.key
         }
@@ -326,6 +334,7 @@ class FastSearchActivity : BaseVbActivity<ActivityFastSearchBinding>() {
     private fun cancelSearchTasks() {
         mainHandler.removeCallbacks(flushHitsRunnable)
         flushScheduled = false
+        pauseRunnable = null
         pendingHits.clear()
         seenHitKeys.clear()
         totalAcceptedHits = 0

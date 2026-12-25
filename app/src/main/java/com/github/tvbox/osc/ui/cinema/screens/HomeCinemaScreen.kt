@@ -98,6 +98,7 @@ data class CategoryFeedState(
 
 data class HomeCinemaUiState(
     val siteName: String = "LumaPlay",
+    val hasSubscription: Boolean = false,
     val isBootLoading: Boolean = true,
     val bootError: String? = null,
     val tabs: List<MovieSort.SortData> = emptyList(),
@@ -219,13 +220,28 @@ fun HomeCinemaScreen(
                             )
                         }
 
-                        activeTab == null -> {
+                        activeTab == null && !state.hasSubscription -> {
                             CinemaEmptyState(
                                 icon = CinemaIcons.Subscriptions,
                                 title = "尚未配置订阅源",
                                 subtitle = "请点击下方按钮导入外部 TVBox 订阅地址或本地配置文件",
                                 actionLabel = "添加订阅源",
                                 onAction = onOpenSubscriptions,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(bottom = CinemaTokens.FloatingDockClearance)
+                            )
+                        }
+
+                        activeTab == null -> {
+                            CinemaEmptyState(
+                                icon = CinemaIcons.MovieFilter,
+                                title = "当前站点暂无分类数据",
+                                subtitle = "该站点可能响应超时或暂无可用分类，可切换其他站点或重试",
+                                actionLabel = "切换站点",
+                                onAction = onOpenSiteSwitch,
+                                secondaryActionLabel = "重试加载",
+                                onSecondaryAction = onRefreshAll,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(bottom = CinemaTokens.FloatingDockClearance)

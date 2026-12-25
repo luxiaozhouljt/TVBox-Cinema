@@ -742,11 +742,11 @@ public class PlayFragment extends BaseLazyFragment {
 
     private void showActionableErrorTip(String errText, boolean allowSwitchKernel) {
         boolean hasMultiLines = mVodInfo != null && mVodInfo.seriesFlags != null && mVodInfo.seriesFlags.size() > 1;
-        int goldColor = Color.parseColor("#E5A93B");
+        int accentColor = Color.parseColor("#F1F667");
         SpanUtils builder = SpanUtils.with(mPlayLoadTip)
                 .append(errText + "，")
                 .append("点击重试")
-                .setClickSpan(goldColor, false, view -> {
+                .setClickSpan(accentColor, false, view -> {
                     autoRetryCount = 0;
                     retriedSwitchPlayer = false;
                     play(false);
@@ -754,7 +754,7 @@ public class PlayFragment extends BaseLazyFragment {
         if (hasMultiLines && mActivity instanceof DetailActivity) {
             builder.append("  |  ")
                     .append("切换线路")
-                    .setClickSpan(goldColor, false, view -> {
+                    .setClickSpan(accentColor, false, view -> {
                         retriedSwitchPlayer = false;
                         ((DetailActivity) mActivity).quickLineChange();
                     });
@@ -762,7 +762,7 @@ public class PlayFragment extends BaseLazyFragment {
         if (allowSwitchKernel) {
             builder.append("  |  ")
                     .append("切换内核")
-                    .setClickSpan(goldColor, false, view -> mController.mPlayerBtn.performClick());
+                    .setClickSpan(accentColor, false, view -> mController.mPlayerBtn.performClick());
         }
         builder.create();
     }

@@ -94,12 +94,12 @@ public class DownloadService extends Service {
         IntentFilter filter = new IntentFilter();
         filter.addAction(ACTION_PAUSE_ALL);
         filter.addAction(ACTION_RESUME_ALL);
-        registerReceiver(actionReceiver, filter);
+        ContextCompat.registerReceiver(this, actionReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TVBox:download");
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LumaPlay:download");
         wakeLock.setReferenceCounted(false);
         WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "TVBox:downloadWifi");
+        wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "LumaPlay:downloadWifi");
         wifiLock.setReferenceCounted(false);
     }
 
@@ -256,7 +256,10 @@ public class DownloadService extends Service {
             th.printStackTrace();
         }
         EventBus.getDefault().unregister(this);
-        unregisterReceiver(actionReceiver);
+        try {
+            unregisterReceiver(actionReceiver);
+        } catch (Throwable ignored) {
+        }
         stopForeground(true);
         super.onDestroy();
     }
